@@ -1,16 +1,14 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, VolumeX } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-// Define the type for the SpeechRecognition object
 interface CustomSpeechRecognition extends SpeechRecognition {}
 
-// Check if window is defined for SSR safety
 const isBrowser = typeof window !== 'undefined';
 const SpeechRecognition = isBrowser ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 
@@ -18,49 +16,53 @@ export default function IronAssistantPage() {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [feedback, setFeedback] = useState("Initializing Jarvis...");
-  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
+  const [feedback, setFeedback] = useState("Initializing...");
+  const [hasPermission, setHasPermission] = useState(false);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
-  const isMutedRef = useRef(isMuted);
-  isMutedRef.current = isMuted;
   const isProcessingRef = useRef(isProcessing);
   isProcessingRef.current = isProcessing;
 
   const { toast } = useToast();
+
+  const startListening = () => {
+    if (recognitionRef.current && !isListening) {
+      try {
+        recognitionRef.current.start();
+      } catch (error) {
+        // console.warn("Could not start speech recognition:", error);
+      }
+    }
+  };
+
+  const stopListening = () => {
+    if (recognitionRef.current && isListening) {
+      try {
+        recognitionRef.current.stop();
+      } catch (error) {
+        // console.warn("Could not stop speech recognition:", error);
+      }
+    }
+  };
 
   const speak = (text: string) => {
     if (!isBrowser || !window.speechSynthesis) return;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'en-US';
     utterance.rate = 1.0;
+    utterance.onend = () => {
+      // Restart listening after the assistant finishes speaking
+      if (!isProcessingRef.current) {
+        startListening();
+      }
+    };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
-  };
-  
-  const startListening = () => {
-    if (recognitionRef.current && !isListening && !isMutedRef.current) {
-        try {
-            recognitionRef.current.start();
-        } catch (e) {
-            console.warn("Speech recognition could not be started.", e);
-        }
-    }
-  };
-
-  const stopListening = () => {
-    if (recognitionRef.current) {
-        try {
-            recognitionRef.current.stop();
-        } catch (e) {
-            console.warn("Speech recognition could not be stopped.", e);
-        }
-    }
   };
 
   useEffect(() => {
     if (!SpeechRecognition) {
+      setFeedback("Browser not supported.");
       toast({
         title: "Browser not supported",
         description: "Your browser does not support the Web Speech API.",
@@ -69,133 +71,114 @@ export default function IronAssistantPage() {
       return;
     }
 
-    const recognition = new SpeechRecognition() as CustomSpeechRecognition;
-    recognition.continuous = false; // Process one command at a time
-    recognition.interimResults = true;
-    recognition.lang = 'en-US';
-    
-    recognition.onstart = () => {
-      setIsListening(true);
-      if (!isProcessingRef.current) {
-        setFeedback("Listening...");
-      }
-    };
+    const initAssistant = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(track => track.stop());
+        setHasPermission(true);
 
-    recognition.onend = () => {
-      setIsListening(false);
-      if (!isMutedRef.current && !isProcessingRef.current && hasPermission) {
+        const recognition = new SpeechRecognition() as CustomSpeechRecognition;
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+
+        recognition.onstart = () => {
+          setIsListening(true);
+          if (!isProcessingRef.current) {
+            setFeedback("Listening...");
+          }
+        };
+
+        recognition.onend = () => {
+          setIsListening(false);
+          // Auto-restart if not processing. This handles cases where recognition stops on its own.
+          if (!isProcessingRef.current) {
+            startListening();
+          }
+        };
+
+        recognition.onerror = (event) => {
+          setIsListening(false);
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            setHasPermission(false);
+            setFeedback("Microphone access denied.");
+          } else if (event.error !== 'no-speech') {
+            console.error(`Speech Recognition Error: ${event.error}`);
+          }
+        };
+
+        recognition.onresult = async (event) => {
+          let finalTranscript = '';
+          let interimTranscript = '';
+          for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) {
+              finalTranscript += event.results[i][0].transcript;
+            } else {
+              interimTranscript += event.results[i][0].transcript;
+            }
+          }
+
+          setTranscript(transcript + interimTranscript);
+          
+          const command = finalTranscript.trim();
+          if (command && !isProcessingRef.current) {
+            stopListening();
+            setIsProcessing(true);
+            setFeedback("Thinking...");
+            setTranscript(command);
+            try {
+              const interpreted = await interpretVoiceCommand({ voiceCommand: command });
+              const result = await executePhoneAction({ voiceCommand: interpreted.action });
+              setFeedback(result.executionResult);
+              speak(result.executionResult);
+            } catch (error) {
+              console.error("AI Action Error:", error);
+              const errorMessage = "Sorry, I had trouble with that command.";
+              setFeedback(errorMessage);
+              speak(errorMessage);
+            } finally {
+              setIsProcessing(false);
+              setTranscript('');
+            }
+          }
+        };
+        
+        recognitionRef.current = recognition;
+        speak("Hello! I am now ready to assist you.");
         startListening();
-      }
-    };
-    
-    recognition.onerror = (event) => {
-      setIsListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+
+      } catch (error) {
+        console.error("Microphone permission denied:", error);
         setHasPermission(false);
         setFeedback("Microphone access denied. Please enable it in your browser settings.");
-      } else if (event.error !== 'no-speech') {
         toast({
-            title: "Speech Recognition Error",
-            description: `Error: ${event.error}`,
-            variant: "destructive",
+          title: "Microphone Access Denied",
+          description: "Please enable microphone permissions to use the assistant.",
+          variant: "destructive",
         });
       }
     };
 
-    recognition.onresult = async (event) => {
-      let finalTranscript = '';
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) {
-          finalTranscript += event.results[i][0].transcript;
-        }
-      }
-      
-      const command = finalTranscript.trim();
-      if (command && !isProcessingRef.current) {
-        stopListening();
-        setIsProcessing(true);
-        setFeedback("Processing command...");
-        setTranscript(command);
-        try {
-          const interpreted = await interpretVoiceCommand({ voiceCommand: command });
-          const understanding = `Understood: ${interpreted.intent}. Executing: ${interpreted.action}`;
-          setFeedback(understanding);
-          speak(understanding);
-
-          const result = await executePhoneAction({ voiceCommand: interpreted.action });
-          setFeedback(result.executionResult);
-          speak(result.executionResult);
-        } catch (error) {
-          console.error("AI Action Error:", error);
-          const errorMessage = "Sorry, I couldn't process that command.";
-          setFeedback(errorMessage);
-          speak(errorMessage);
-        } finally {
-          setIsProcessing(false);
-          setTranscript('');
-        }
-      }
-    };
-
-    recognitionRef.current = recognition;
-
-    if(navigator.permissions) {
-      navigator.permissions.query({ name: 'microphone' as PermissionName }).then(permissionStatus => {
-        setHasPermission(permissionStatus.state === 'granted');
-        if (permissionStatus.state === 'granted') {
-          speak("I am Jarvis. How can I help you?");
-          startListening();
-        } else if (permissionStatus.state === 'prompt') {
-            setFeedback("Click the orb to grant microphone access.");
-        } else {
-            setFeedback("Microphone access denied.");
-        }
-        permissionStatus.onchange = () => {
-          const isGranted = permissionStatus.state === 'granted';
-          setHasPermission(isGranted);
-          if (isGranted) startListening();
-          else stopListening();
-        };
-      });
-    }
+    initAssistant();
 
     return () => {
-        if(recognitionRef.current) {
-            recognitionRef.current.onresult = null;
-            recognitionRef.current.onerror = null;
-            recognitionRef.current.onstart = null;
-            recognitionRef.current.onend = null;
-            stopListening();
-        }
-        window.speechSynthesis.cancel();
-    }
-  }, [hasPermission]);
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onstart = null;
+        recognitionRef.current.onend = null;
+        stopListening();
+      }
+      window.speechSynthesis.cancel();
+    };
+  }, []); // Run only once
 
-  const handleToggleMute = () => {
-    const nextMutedState = !isMuted;
-    setIsMuted(nextMutedState);
-
-    if (nextMutedState) {
-      stopListening();
-      setFeedback("Muted. Tap the orb to unmute.");
-    } else {
-       if (hasPermission) {
-        startListening();
-       } else if (hasPermission === false) {
-          setFeedback("Microphone access is denied.");
-          toast({ title: "Permission Required", description: "Cannot start listening without microphone permission.", variant: "destructive" });
-       } else {
-          startListening();
-       }
-    }
+  const getIndicatorIcon = () => {
+    if (!hasPermission) return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
+    if (isProcessing) return <LoaderCircle className="w-20 h-20 md:w-24 md:h-24 text-accent animate-spin" />;
+    if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
+    return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
-
-  const getButtonIcon = () => {
-      if (isMuted) return <VolumeX className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
-      if (isProcessing) return <div className="w-20 h-20 md:w-24 md:h-24 border-4 border-accent/30 border-t-accent rounded-full animate-spin"></div>;
-      if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
-      return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
-  }
 
   return (
     <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
@@ -205,26 +188,22 @@ export default function IronAssistantPage() {
       </div>
 
       <div className="relative flex items-center justify-center my-16">
-        <button
-          onClick={handleToggleMute}
-          disabled={hasPermission === null}
+        <div
           className={cn(
-            "relative flex items-center justify-center w-48 h-48 md:w-64 md:h-64 rounded-full transition-all duration-300 ease-in-out focus:outline-none focus:ring-4 focus:ring-accent/50 disabled:opacity-50 disabled:cursor-not-allowed",
-            isListening && !isMuted ? "bg-accent/20" : "bg-primary/50",
+            "relative flex items-center justify-center w-48 h-48 md:w-64 md:h-64 rounded-full transition-all duration-300 ease-in-out",
+            isListening ? "bg-accent/20" : "bg-primary/50",
           )}
-          aria-label={isMuted ? 'Unmute' : 'Mute'}
         >
-          <div className={cn(
-            "absolute inset-0 rounded-full",
-            isListening && !isMuted && "animate-pulse-glow"
-          )}></div>
+          <div className={cn("absolute inset-0 rounded-full", isListening && "animate-pulse-glow")}></div>
           <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
-          {getButtonIcon()}
-        </button>
+          {getIndicatorIcon()}
+        </div>
       </div>
       
       <div className="w-full max-w-2xl min-h-[6rem] text-center">
-        <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words">{transcript || <span className="text-foreground/50">&nbsp;</span>}</p>
+        <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words">
+          {transcript || <span className="text-foreground/50">...</span>}
+        </p>
       </div>
     </div>
   );
