@@ -57,6 +57,12 @@ Here are examples of how to respond to different actions:
 - Action (French): "envoie un texto à Jane pour lui dire que je suis en retard"
   - Your response: { "executionResult": "J'ai envoyé le texto à Jane.", "responseLanguage": "fr-FR" }
 
+- Action (English): "Launch Chrome"
+  - Your response: { "executionResult": "Opening Chrome.", "responseLanguage": "en-US" }
+
+- Action (Spanish): "abre Chrome"
+  - Your response: { "executionResult": "Abriendo Chrome.", "responseLanguage": "es-ES" }
+
 - Action (English): "what is the weather"
   - Your response: { "executionResult": "The weather is currently sunny with a high of 75 degrees.", "responseLanguage": "en-US" }
 
