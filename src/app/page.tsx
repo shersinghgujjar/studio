@@ -16,7 +16,7 @@ export default function IronAssistantPage() {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [feedback, setFeedback] = useState("Initializing...");
+  const [feedback, setFeedback] = useState("शुरू हो रहा है...");
   const [hasPermission, setHasPermission] = useState(false);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
@@ -45,7 +45,7 @@ export default function IronAssistantPage() {
     }
   };
 
-  const speak = (text: string, lang: string = 'en-US') => {
+  const speak = (text: string, lang: string = 'hi-IN') => {
     if (!isBrowser || !window.speechSynthesis) return;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;
@@ -62,10 +62,10 @@ export default function IronAssistantPage() {
 
   useEffect(() => {
     if (!SpeechRecognition) {
-      setFeedback("Browser not supported.");
+      setFeedback("ब्राउज़र समर्थित नहीं है।");
       toast({
-        title: "Browser not supported",
-        description: "Your browser does not support the Web Speech API.",
+        title: "ब्राउज़र समर्थित नहीं है",
+        description: "आपका ब्राउज़र वेब स्पीच एपीआई का समर्थन नहीं करता है।",
         variant: "destructive",
       });
       return;
@@ -84,7 +84,7 @@ export default function IronAssistantPage() {
         recognition.onstart = () => {
           setIsListening(true);
           if (!isProcessingRef.current) {
-            setFeedback("Listening...");
+            setFeedback("सुन रहा हूँ...");
           }
         };
 
@@ -100,7 +100,7 @@ export default function IronAssistantPage() {
           setIsListening(false);
           if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
             setHasPermission(false);
-            setFeedback("Microphone access denied.");
+            setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
           } else if (event.error !== 'no-speech') {
             console.error(`Speech Recognition Error: ${event.error}`);
           }
@@ -123,7 +123,7 @@ export default function IronAssistantPage() {
           if (command && !isProcessingRef.current) {
             stopListening();
             setIsProcessing(true);
-            setFeedback("Thinking...");
+            setFeedback("सोच रहा हूँ...");
             setTranscript(command);
             try {
               const interpreted = await interpretVoiceCommand({ voiceCommand: command });
@@ -132,9 +132,9 @@ export default function IronAssistantPage() {
               speak(result.executionResult, result.responseLanguage);
             } catch (error) {
               console.error("AI Action Error:", error);
-              const errorMessage = "Sorry, I had trouble with that command.";
+              const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
               setFeedback(errorMessage);
-              speak(errorMessage);
+              speak(errorMessage, 'hi-IN');
             } finally {
               setIsProcessing(false);
               setTranscript('');
@@ -143,16 +143,16 @@ export default function IronAssistantPage() {
         };
         
         recognitionRef.current = recognition;
-        speak("Hello! I am Chiku. I am ready to assist you.");
+        speak("नमस्ते! मैं चीकू हूँ। मैं आपकी सहायता के लिए तैयार हूँ।", 'hi-IN');
         startListening();
 
       } catch (error) {
         console.error("Microphone permission denied:", error);
         setHasPermission(false);
-        setFeedback("Microphone access denied. Please enable it in your browser settings.");
+        setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया। कृपया अपनी ब्राउज़र सेटिंग में इसे सक्षम करें।");
         toast({
-          title: "Microphone Access Denied",
-          description: "Please enable microphone permissions to use the assistant.",
+          title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
+          description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
           variant: "destructive",
         });
       }
