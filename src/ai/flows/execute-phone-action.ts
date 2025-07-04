@@ -63,6 +63,12 @@ Here are examples of how to respond to different actions:
 - Action (Spanish): "abre Chrome"
   - Your response: { "executionResult": "Abriendo Chrome.", "responseLanguage": "es-ES" }
 
+- Action (English): "open YouTube"
+  - Your response: { "executionResult": "Opening YouTube.", "responseLanguage": "en-US" }
+
+- Action (English): "open google.com"
+  - Your response: { "executionResult": "Opening google.com for you.", "responseLanguage": "en-US" }
+
 - Action (English): "what is the weather"
   - Your response: { "executionResult": "The weather is currently sunny with a high of 75 degrees.", "responseLanguage": "en-US" }
 

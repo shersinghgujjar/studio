@@ -39,8 +39,10 @@ You will receive a voice command from the user and interpret it to determine the
 Here are some examples:
 - User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com"
 - User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com"
+- User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com"
 - User command: "Launch Chrome" -> intent: "open_app", action: "Launch Chrome"
 - User command: "abre Chrome" -> intent: "open_app", action: "abre Chrome"
+- User command: "open YouTube" -> intent: "open_app", action: "open YouTube"
 - User command: "What's the weather like in Paris?" -> intent: "search", action: "What's the weather like in Paris?"
 - User command: "भारत की राजधानी क्या है?" -> intent: "search", action: "भारत की राजधानी क्या है?"
 - User command: "Tell me a fun fact" -> intent: "search", action: "Tell me a fun fact"
