@@ -20,7 +20,7 @@ export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInp
 
 const InterpretVoiceCommandOutputSchema = z.object({
   intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_app", "search", "call", "text".'),
-  action: z.string().describe('The core action to be executed based on the intent. E.g., "open google.com", "What is the weather?", "call mom".'),
+  action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
 });
 export type InterpretVoiceCommandOutput = z.infer<typeof InterpretVoiceCommandOutputSchema>;
 
@@ -34,15 +34,18 @@ const prompt = ai.definePrompt({
   output: {schema: InterpretVoiceCommandOutputSchema},
   prompt: `You are Chiku, an AI voice command interpreter for a mobile phone.
 
-You will receive a voice command from the user and interpret it to determine their intent and the action to be performed.
+You will receive a voice command from the user and interpret it to determine their intent and the action to be performed. The 'action' should be the user's original command to preserve their language.
 
 Here are some examples:
 - User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com"
 - User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com"
-- User command: "Launch Chrome" -> intent: "open_app", action: "open Chrome"
+- User command: "Launch Chrome" -> intent: "open_app", action: "Launch Chrome"
+- User command: "abre Chrome" -> intent: "open_app", action: "abre Chrome"
 - User command: "What's the weather like in Paris?" -> intent: "search", action: "What's the weather like in Paris?"
+- User command: "भारत की राजधानी क्या है?" -> intent: "search", action: "भारत की राजधानी क्या है?"
 - User command: "Tell me a fun fact" -> intent: "search", action: "Tell me a fun fact"
 - User command: "call mom" -> intent: "call", action: "call mom"
+- User command: "llama a mamá" -> intent: "call", action: "llama a mamá"
 
 Voice Command: {{{voiceCommand}}}
 

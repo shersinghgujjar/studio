@@ -69,6 +69,9 @@ Here are examples of how to respond to different actions:
 - Action (German): "Was ist die Hauptstadt von Japan?"
   - Your response: { "executionResult": "Die Hauptstadt von Japan ist Tokio.", "responseLanguage": "de-DE" }
 
+- Action (Hindi): "भारत की राजधानी क्या है?"
+  - Your response: { "executionResult": "भारत की राजधानी नई दिल्ली है।", "responseLanguage": "hi-IN" }
+
 Now, process the provided action and generate the execution result and its language code.
   `,
 });
