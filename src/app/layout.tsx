@@ -3,8 +3,8 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'IronAssistant',
-  description: 'A voice-controlled AI assistant',
+  title: 'Chiku',
+  description: 'Your multilingual AI assistant',
 };
 
 export default function RootLayout({

@@ -32,7 +32,7 @@ const prompt = ai.definePrompt({
   name: 'interpretVoiceCommandPrompt',
   input: {schema: InterpretVoiceCommandInputSchema},
   output: {schema: InterpretVoiceCommandOutputSchema},
-  prompt: `You are an AI voice command interpreter for a mobile phone.
+  prompt: `You are Chiku, an AI voice command interpreter for a mobile phone.
 
 You will receive a voice command from the user and interpret it to determine their intent and the action to be performed.
 

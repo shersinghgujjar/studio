@@ -45,10 +45,10 @@ export default function IronAssistantPage() {
     }
   };
 
-  const speak = (text: string) => {
+  const speak = (text: string, lang: string = 'en-US') => {
     if (!isBrowser || !window.speechSynthesis) return;
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
+    utterance.lang = lang;
     utterance.rate = 1.0;
     utterance.onend = () => {
       // Restart listening after the assistant finishes speaking
@@ -80,8 +80,7 @@ export default function IronAssistantPage() {
         const recognition = new SpeechRecognition() as CustomSpeechRecognition;
         recognition.continuous = false;
         recognition.interimResults = true;
-        recognition.lang = 'en-US';
-
+        
         recognition.onstart = () => {
           setIsListening(true);
           if (!isProcessingRef.current) {
@@ -130,7 +129,7 @@ export default function IronAssistantPage() {
               const interpreted = await interpretVoiceCommand({ voiceCommand: command });
               const result = await executePhoneAction({ voiceCommand: interpreted.action });
               setFeedback(result.executionResult);
-              speak(result.executionResult);
+              speak(result.executionResult, result.responseLanguage);
             } catch (error) {
               console.error("AI Action Error:", error);
               const errorMessage = "Sorry, I had trouble with that command.";
@@ -144,7 +143,7 @@ export default function IronAssistantPage() {
         };
         
         recognitionRef.current = recognition;
-        speak("Hello! I am now ready to assist you.");
+        speak("Hello! I am Chiku. I am ready to assist you.");
         startListening();
 
       } catch (error) {
@@ -183,7 +182,7 @@ export default function IronAssistantPage() {
   return (
     <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
       <div className="absolute top-8 text-center px-4">
-        <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">IronAssistant</h1>
+        <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Chiku</h1>
         <p className="text-lg text-foreground/80 mt-2">{feedback}</p>
       </div>
 
