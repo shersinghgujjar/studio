@@ -29,21 +29,40 @@ const prompt = ai.definePrompt({
   name: 'executePhoneActionPrompt',
   input: {schema: ExecutePhoneActionInputSchema},
   output: {schema: ExecutePhoneActionOutputSchema},
-  prompt: `You are an AI assistant designed to execute actions on a phone based on voice commands.
+  prompt: `You are an AI assistant designed to execute actions on a phone. The specific action to perform has been passed to you.
 
-  The user has given the following voice command:
-  {{voiceCommand}}
+Action to perform:
+"{{voiceCommand}}"
 
-  Based on this command, determine the appropriate action to take on the phone and return the result of the execution.
+Based on this action, determine the appropriate response and return it as the result of the execution. Your response should be a confirmation that the action was performed or the answer to a question.
 
-  For example, if the command is "Call John", you should initiate a phone call to John and return a message indicating that the call has been initiated.
-  If the command is "Send a text to Jane saying I'm running late", you should send a text message to Jane with the specified message and return a message indicating that the text has been sent.
-  If the command is "Set an alarm for 7am", set the alarm for 7 am and return a message indicating that the alarm has been set.
-  If the command is "what is the weather", return the weather for the users location and indicate that you have done so.
-  If the command is "Open Chrome", open the Chrome application.
+Here are examples of how to respond to different actions:
 
-  Return the execution result in the following format:
-  { "executionResult": "The result of executing the phone action" }
+- Action: "call John"
+  - Your response: { "executionResult": "Calling John now." }
+
+- Action: "send a text to Jane saying I'm running late"
+  - Your response: { "executionResult": "I've sent the text to Jane." }
+
+- Action: "set an alarm for 7am"
+  - Your response: { "executionResult": "OK, your alarm is set for 7 AM." }
+
+- Action: "what is the weather"
+  - Your response: { "executionResult": "The weather is currently sunny with a high of 75 degrees." } (Note: You should generate a realistic, brief weather response).
+
+- Action: "Open Chrome"
+  - Your response: { "executionResult": "Opening Google Chrome." }
+
+- Action: "open google.com"
+  - Your response: { "executionResult": "Navigating to google.com." }
+
+- Action: "go to wikipedia.org"
+  - Your response: { "executionResult": "Alright, heading to wikipedia.org." }
+
+- Action: "What is the capital of Japan?"
+  - Your response: { "executionResult": "The capital of Japan is Tokyo." } (Note: You should answer factual questions directly and concisely).
+
+Now, process the provided action and generate the execution result.
   `,
 });
 

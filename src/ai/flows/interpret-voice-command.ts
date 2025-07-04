@@ -19,8 +19,8 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command.'),
-  action: z.string().describe('The action to be executed based on the intent.'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_app", "search", "call", "text".'),
+  action: z.string().describe('The core action to be executed based on the intent. E.g., "open google.com", "What is the weather?", "call mom".'),
 });
 export type InterpretVoiceCommandOutput = z.infer<typeof InterpretVoiceCommandOutputSchema>;
 
@@ -34,12 +34,19 @@ const prompt = ai.definePrompt({
   output: {schema: InterpretVoiceCommandOutputSchema},
   prompt: `You are an AI voice command interpreter for a mobile phone.
 
-You will receive a voice command from the user and interpret it to determine their intent.
-Based on the intent, you will determine the appropriate action to be executed on the phone.
+You will receive a voice command from the user and interpret it to determine their intent and the action to be performed.
+
+Here are some examples:
+- User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com"
+- User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com"
+- User command: "Launch Chrome" -> intent: "open_app", action: "open Chrome"
+- User command: "What's the weather like in Paris?" -> intent: "search", action: "What's the weather like in Paris?"
+- User command: "Tell me a fun fact" -> intent: "search", action: "Tell me a fun fact"
+- User command: "call mom" -> intent: "call", action: "call mom"
 
 Voice Command: {{{voiceCommand}}}
 
-Interpret the voice command and determine the intent and action.
+Based on the command, determine the intent and the action.
 `,
 });
 
