@@ -148,6 +148,11 @@ export default function IronAssistantPage() {
             setTranscript(command);
             try {
               const interpreted = await interpretVoiceCommand({ voiceCommand: command });
+
+              if (interpreted.intent === 'open_website' && interpreted.url) {
+                window.open(interpreted.url, '_blank');
+              }
+              
               const result = await executePhoneAction({ voiceCommand: interpreted.action });
               setFeedback(result.executionResult);
               speak(result.executionResult, result.responseLanguage);

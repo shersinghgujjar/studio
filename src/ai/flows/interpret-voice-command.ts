@@ -21,6 +21,7 @@ export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInp
 const InterpretVoiceCommandOutputSchema = z.object({
   intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_app", "search", "call", "text".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
+  url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.')
 });
 export type InterpretVoiceCommandOutput = z.infer<typeof InterpretVoiceCommandOutputSchema>;
 
@@ -36,10 +37,12 @@ const prompt = ai.definePrompt({
 
 You will receive a voice command from the user and interpret it to determine their intent and the action to be performed. The 'action' should be the user's original command to preserve their language.
 
+If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field.
+
 Here are some examples:
-- User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com"
-- User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com"
-- User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com"
+- User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com", url: "https://www.google.com"
+- User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com", url: "https://firebase.google.com"
+- User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com", url: "https://youtube.com"
 - User command: "open any website" -> intent: "search", action: "open any website"
 - User command: "Launch Chrome" -> intent: "open_app", action: "Launch Chrome"
 - User command: "abre Chrome" -> intent: "open_app", action: "abre Chrome"
@@ -53,7 +56,7 @@ Here are some examples:
 
 Voice Command: {{{voiceCommand}}}
 
-Based on the command, determine the intent and the action.
+Based on the command, determine the intent, action, and URL (if applicable).
 `,
 });
 
