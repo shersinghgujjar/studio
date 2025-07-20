@@ -1,13 +1,18 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Zap, ZapOff } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 interface CustomSpeechRecognition extends SpeechRecognition {}
+interface WakeLockSentinel extends EventTarget {
+  release(): Promise<void>;
+  readonly released: boolean;
+  type: 'screen';
+}
 
 const isBrowser = typeof window !== 'undefined';
 const SpeechRecognition = isBrowser ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
@@ -18,12 +23,28 @@ export default function IronAssistantPage() {
   const [transcript, setTranscript] = useState('');
   const [feedback, setFeedback] = useState("शुरू हो रहा है...");
   const [hasPermission, setHasPermission] = useState(false);
+  const [wakeLock, setWakeLock] = useState<WakeLockSentinel | null>(null);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const isProcessingRef = useRef(isProcessing);
   isProcessingRef.current = isProcessing;
 
   const { toast } = useToast();
+
+  const requestWakeLock = async () => {
+    if ('wakeLock' in navigator) {
+      try {
+        const lock = await (navigator as any).wakeLock.request('screen');
+        setWakeLock(lock);
+        lock.addEventListener('release', () => {
+          setWakeLock(null);
+        });
+        // console.log('Screen Wake Lock is active.');
+      } catch (err: any) {
+        console.error(`${err.name}, ${err.message}`);
+      }
+    }
+  };
 
   const startListening = () => {
     if (recognitionRef.current && !isListening) {
@@ -145,6 +166,7 @@ export default function IronAssistantPage() {
         recognitionRef.current = recognition;
         speak("नमस्ते! मैं चीकू हूँ। मैं आपकी सहायता के लिए तैयार हूँ।", 'hi-IN');
         startListening();
+        await requestWakeLock();
 
       } catch (error) {
         console.error("Microphone permission denied:", error);
@@ -160,6 +182,15 @@ export default function IronAssistantPage() {
 
     initAssistant();
 
+    const handleVisibilityChange = () => {
+      if (wakeLock !== null && document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('fullscreenchange', handleVisibilityChange);
+
     return () => {
       if (recognitionRef.current) {
         recognitionRef.current.onresult = null;
@@ -168,7 +199,12 @@ export default function IronAssistantPage() {
         recognitionRef.current.onend = null;
         stopListening();
       }
+      if (wakeLock) {
+        wakeLock.release();
+      }
       window.speechSynthesis.cancel();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('fullscreenchange', handleVisibilityChange);
     };
   }, []); // Run only once
 
@@ -178,6 +214,23 @@ export default function IronAssistantPage() {
     if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
     return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
+
+  const getWakeLockStatus = () => {
+    if (wakeLock) {
+      return (
+        <div className="flex items-center gap-2 text-green-400">
+          <Zap className="w-4 h-4" />
+          <span>स्क्रीन चालू रहेगी</span>
+        </div>
+      );
+    }
+    return (
+      <div className="flex items-center gap-2 text-foreground/60">
+        <ZapOff className="w-4 h-4" />
+        <span>स्क्रीन बंद हो सकती है</span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
@@ -203,6 +256,10 @@ export default function IronAssistantPage() {
         <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words">
           {transcript || <span className="text-foreground/50">...</span>}
         </p>
+      </div>
+
+      <div className="absolute bottom-8 text-sm">
+        {getWakeLockStatus()}
       </div>
     </div>
   );
