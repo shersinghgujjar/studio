@@ -143,6 +143,7 @@ export default function IronAssistantPage() {
             } finally {
               setIsProcessing(false);
               setTranscript('');
+              startListening(); // Restart listening after processing
             }
           }
         };
