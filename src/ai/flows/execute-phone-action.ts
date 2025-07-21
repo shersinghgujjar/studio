@@ -52,6 +52,21 @@ Here are examples of how to respond to different actions:
 
 - Action (French): "envoie un texto à Jane pour lui dire que je suis en retard"
   - Your response: { "executionResult": "मैंने जेन को टेक्स्ट भेज दिया है।", "responseLanguage": "hi-IN" }
+  
+- Action (English): "send a WhatsApp to Dad"
+  - Your response: { "executionResult": "पापा को व्हाट्सएप भेज रहा हूँ।", "responseLanguage": "hi-IN" }
+
+- Action (Hindi): "Papa ko WhatsApp bhejo"
+  - Your response: { "executionResult": "पापा को व्हाट्सएप भेज रहा हूँ।", "responseLanguage": "hi-IN" }
+
+- Action (English): "open settings"
+  - Your response: { "executionResult": "सेटिंग्स खोल रहा हूँ।", "responseLanguage": "hi-IN" }
+
+- Action (Hindi): "phone settings kholo"
+  - Your response: { "executionResult": "फ़ोन की सेटिंग्स खोल रहा हूँ।", "responseLanguage": "hi-IN" }
+
+- Action (English): "make an emergency call"
+  - Your response: { "executionResult": "आपातकालीन सेवाओं को कॉल कर रहा हूँ।", "responseLanguage": "hi-IN" }
 
 - Action (English): "Launch Chrome"
   - Your response: { "executionResult": "क्रोम खोल रहा हूँ।", "responseLanguage": "hi-IN" }
