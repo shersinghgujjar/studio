@@ -326,7 +326,7 @@ export default function IronAssistantPage() {
             description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
             variant: "destructive",
         });
-      } else if (event.error !== 'no-speech') {
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
         console.error(`Speech Recognition Error: ${event.error}`);
       }
     };
