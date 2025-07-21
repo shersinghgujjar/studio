@@ -128,23 +128,6 @@ export default function IronAssistantPage() {
     window.speechSynthesis.speak(utterance);
   };
   
-  const speak = (text: string, lang: string = 'hi-IN') => {
-    if (!isBrowser || !window.speechSynthesis) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang;
-    utterance.rate = 1.0;
-    utterance.onend = () => {
-      // Restart listening after a 5 second delay after the assistant finishes speaking
-      setTimeout(() => {
-        if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
-          startListening();
-        }
-      }, 5000);
-    };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-  };
-
   const cleanupMedia = () => {
     if (videoRef.current && videoRef.current.srcObject) {
       const stream = videoRef.current.srcObject as MediaStream;
@@ -195,7 +178,7 @@ export default function IronAssistantPage() {
       
       const confirmationText = "मैंने फोटो ले ली है।";
       addMessage('image', dataUri);
-      speak(confirmationText, 'hi-IN');
+      typeAndSpeak(confirmationText, 'hi-IN');
       
       setShowCamera(false);
       cleanupMedia();
@@ -224,7 +207,7 @@ export default function IronAssistantPage() {
         
         const confirmationText = "वीडियो रिकॉर्ड हो गया है।";
         addMessage('video', url);
-        speak(confirmationText, 'hi-IN');
+        typeAndSpeak(confirmationText, 'hi-IN');
 
         setShowVideoRecorder(false);
         cleanupMedia();
@@ -420,7 +403,7 @@ export default function IronAssistantPage() {
 
   useEffect(() => {
     const checkPermissionsAndInit = async () => {
-      if (!navigator.permissions) {
+      if (!isBrowser || !navigator.permissions) {
         // Fallback for browsers that don't support the Permissions API
         initAssistant();
         return;
@@ -438,6 +421,9 @@ export default function IronAssistantPage() {
           setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
         }
         permissionStatus.onchange = () => {
+          if (permissionStatus.state === 'granted' && !isInitializedRef.current) {
+            initAssistant();
+          }
           setMicPermission(permissionStatus.state === 'granted');
         };
       } catch (error) {
