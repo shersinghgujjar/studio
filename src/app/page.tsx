@@ -7,6 +7,7 @@ import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface CustomSpeechRecognition extends SpeechRecognition {}
 
@@ -18,6 +19,7 @@ export default function IronAssistantPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [feedback, setFeedback] = useState("शुरू करने के लिए क्लिक करें");
+  const [detailedAnswer, setDetailedAnswer] = useState('');
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
@@ -134,12 +136,13 @@ export default function IronAssistantPage() {
             }
             
             const result = await executePhoneAction({ voiceCommand: interpreted.action });
-            setFeedback(result.executionResult);
+            setDetailedAnswer(result.executionResult);
             speak(result.executionResult, result.responseLanguage);
+
           } catch (error) {
             console.error("AI Action Error:", error);
             const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
-            setFeedback(errorMessage);
+            setDetailedAnswer(errorMessage);
             speak(errorMessage, 'hi-IN');
           } finally {
             setIsProcessing(false);
@@ -232,7 +235,7 @@ export default function IronAssistantPage() {
     <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
       <div className="absolute top-8 text-center px-4">
         <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Chiku</h1>
-        <p className="text-lg text-foreground/80 mt-2">{feedback}</p>
+        <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : 'शुरू करने के लिए बोलें')}</p>
       </div>
 
       <div className="relative flex items-center justify-center my-16">
@@ -248,10 +251,18 @@ export default function IronAssistantPage() {
         </div>
       </div>
       
-      <div className="w-full max-w-2xl min-h-[6rem] text-center">
-        <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words">
+      <div className="w-full max-w-2xl min-h-[6rem] text-center px-4">
+        <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words mb-8">
           {transcript || <span className="text-foreground/50">...</span>}
         </p>
+
+        {detailedAnswer && (
+          <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5">
+            <CardContent className="p-4 md:p-6 text-left">
+              <p className="text-base md:text-lg text-card-foreground">{detailedAnswer}</p>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
