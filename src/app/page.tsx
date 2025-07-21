@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 
 
 interface Message {
-  id: number;
+  id: string;
   type: 'user' | 'assistant' | 'image' | 'video';
   content: string;
   language?: string;
@@ -50,8 +50,12 @@ export default function IronAssistantPage() {
 
   const { toast } = useToast();
 
+  const generateUniqueId = () => {
+    return `${Date.now()}-${Math.random()}`;
+  }
+
   const addMessage = (type: Message['type'], content: string, language?: string) => {
-    setMessages(prev => [...prev, { id: prev.length, type, content, language }]);
+    setMessages(prev => [...prev, { id: generateUniqueId(), type, content, language }]);
   };
   
   useEffect(() => {
@@ -82,7 +86,7 @@ export default function IronAssistantPage() {
     if (!isBrowser || !window.speechSynthesis) return;
 
     // Add an empty message for the assistant that we will fill
-    const messageId = messages.length;
+    const messageId = generateUniqueId();
     setMessages(prev => [...prev, { id: messageId, type: 'assistant', content: '', language: lang }]);
 
     const utterance = new SpeechSynthesisUtterance(text);
@@ -296,9 +300,10 @@ export default function IronAssistantPage() {
       console.error("AI Action Error:", error);
       const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
       typeAndSpeak(errorMessage, 'hi-IN');
+      setIsProcessing(false);
+      setTranscript('');
     } finally {
-      // For actions that don't call typeAndSpeak (like camera), we reset processing state here
-      // For others, typeAndSpeak's onend will restart listening, so we just reset processing state.
+      const interpreted = await interpretVoiceCommand({ voiceCommand: command });
       if (interpreted.intent !== 'open_camera' && interpreted.intent !== 'open_video_recorder') {
           setIsProcessing(false);
           setTranscript('');
@@ -434,6 +439,12 @@ export default function IronAssistantPage() {
     if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
     return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
+  
+  const handleClearMessages = () => {
+    if (messages.length > 0) {
+      setMessages(messages.slice(0, 1));
+    }
+  }
 
   const renderMainContent = () => {
     if (showCamera) {
@@ -506,7 +517,7 @@ export default function IronAssistantPage() {
           variant="outline" 
           size="icon" 
           className="absolute top-8 right-4 z-10 bg-card/80"
-          onClick={() => setMessages(messages.slice(0, 1))}
+          onClick={handleClearMessages}
         >
           <Trash2 className="h-4 w-4" />
           <span className="sr-only">Clear Chat</span>
