@@ -322,9 +322,61 @@ export default function IronAssistantPage() {
     }
   };
 
-  const initAssistant = async () => {
-    if (isInitializedRef.current) return;
-    isInitializedRef.current = true;
+  const setupSpeechRecognition = () => {
+    const recognition = new SpeechRecognition() as CustomSpeechRecognition;
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    
+    recognition.onstart = () => {
+      setIsListening(true);
+      if (!isProcessingRef.current) {
+        setFeedback("सुन रहा हूँ...");
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+      if (!isProcessingRef.current && !showCamera && !showVideoRecorder && !window.speechSynthesis.speaking) {
+        setTimeout(() => {
+           startListening();
+        }, 100);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      setIsListening(false);
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setMicPermission(false);
+        setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
+        toast({
+            title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
+            description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
+            variant: "destructive",
+        });
+      } else if (event.error !== 'no-speech') {
+        console.error(`Speech Recognition Error: ${event.error}`);
+      }
+    };
+
+    recognition.onresult = async (event) => {
+      const finalTranscript = Array.from(event.results)
+        .map(result => result[0])
+        .map(result => result.transcript)
+        .join('');
+      
+      if (event.results[event.results.length - 1].isFinal) {
+        setTranscript('');
+        await processCommand(finalTranscript.trim());
+      } else {
+        setTranscript(finalTranscript);
+      }
+    };
+    
+    recognitionRef.current = recognition;
+  }
+
+  const initAssistant = async (fromUserInteraction: boolean = false) => {
+    if (isInitializedRef.current && !fromUserInteraction) return;
 
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
@@ -338,78 +390,64 @@ export default function IronAssistantPage() {
     }
 
     try {
+      // This will prompt the user for permission if not already granted
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(track => track.stop());
       setMicPermission(true);
 
-      const recognition = new SpeechRecognition() as CustomSpeechRecognition;
-      recognition.continuous = false;
-      recognition.interimResults = true;
+      if (!isInitializedRef.current) {
+        setupSpeechRecognition();
+        const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+        typeAndSpeak(welcomeText, 'hi-IN');
+        isInitializedRef.current = true;
+      }
       
-      recognition.onstart = () => {
-        setIsListening(true);
-        if (!isProcessingRef.current) {
-          setFeedback("सुन रहा हूँ...");
-        }
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-        if (!isProcessingRef.current && !showCamera && !showVideoRecorder && !window.speechSynthesis.speaking) {
-          // Add a short delay to prevent instant re-triggering
-          setTimeout(() => {
-             startListening();
-          }, 100);
-        }
-      };
-
-      recognition.onerror = (event) => {
-        setIsListening(false);
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setMicPermission(false);
-          setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
-          toast({
-              title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
-              description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
-              variant: "destructive",
-          });
-        } else if (event.error !== 'no-speech') {
-          console.error(`Speech Recognition Error: ${event.error}`);
-        }
-      };
-
-      recognition.onresult = async (event) => {
-        const finalTranscript = Array.from(event.results)
-          .map(result => result[0])
-          .map(result => result.transcript)
-          .join('');
-        
-        if (event.results[event.results.length - 1].isFinal) {
-          setTranscript('');
-          await processCommand(finalTranscript.trim());
-        } else {
-          setTranscript(finalTranscript);
-        }
-      };
-      
-      recognitionRef.current = recognition;
-      const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
-      typeAndSpeak(welcomeText, 'hi-IN');
+      startListening();
 
     } catch (error) {
       console.error("Microphone permission error:", error);
       setMicPermission(false);
       setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
-      toast({
-        title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
-        description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
-        variant: "destructive",
-      });
+      if (fromUserInteraction) {
+        toast({
+          title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
+          description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
+          variant: "destructive",
+        });
+      }
     }
   };
 
   useEffect(() => {
-    initAssistant();
+    const checkPermissionsAndInit = async () => {
+      if (!navigator.permissions) {
+        // Fallback for browsers that don't support the Permissions API
+        initAssistant();
+        return;
+      }
+      try {
+        const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+        if (permissionStatus.state === 'granted') {
+          setMicPermission(true);
+          initAssistant();
+        } else if (permissionStatus.state === 'prompt') {
+          // Will wait for user interaction to request permission
+          setMicPermission(null);
+        } else {
+          setMicPermission(false);
+          setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
+        }
+        permissionStatus.onchange = () => {
+          setMicPermission(permissionStatus.state === 'granted');
+        };
+      } catch (error) {
+        console.error("Could not query microphone permission:", error);
+        // Fallback for any errors during permission query
+        initAssistant();
+      }
+    };
+
+    checkPermissionsAndInit();
 
     return () => {
       if (recognitionRef.current) {
@@ -491,10 +529,17 @@ export default function IronAssistantPage() {
     return null;
   }
 
-  if (micPermission === null) {
+  if (micPermission === null && !isInitializedRef.current) {
     return (
        <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
-        <LoaderCircle className="w-24 h-24 text-accent animate-spin" />
+        <div className="text-center">
+            <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
+            <p className="text-lg text-foreground/80 mt-4 mb-8">सहायक का उपयोग करने के लिए माइक्रोफ़ोन सक्षम करें।</p>
+            <Button onClick={() => initAssistant(true)} size="lg">
+                <Mic className="mr-2 h-5 w-5" />
+                माइक्रोफ़ोन सक्षम करें
+            </Button>
+        </div>
        </div>
     )
   }
