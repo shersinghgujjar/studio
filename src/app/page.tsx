@@ -264,6 +264,8 @@ export default function IronAssistantPage() {
                 return;
             } else if (interpreted.intent === 'open_youtube') {
                 window.open('https://www.youtube.com', '_blank');
+            } else if (interpreted.intent === 'open_whatsapp') {
+                window.open('https://web.whatsapp.com/', '_blank');
             }
             
             const result = await executePhoneAction({ voiceCommand: interpreted.action });
