@@ -47,6 +47,7 @@ export default function IronAssistantPage() {
   const recordedChunksRef = useRef<Blob[]>([]);
   const isProcessingRef = useRef(isProcessing);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isInitializedRef = useRef(false);
   isProcessingRef.current = isProcessing;
 
   const { toast } = useToast();
@@ -322,6 +323,9 @@ export default function IronAssistantPage() {
   };
 
   const initAssistant = async () => {
+    if (isInitializedRef.current) return;
+    isInitializedRef.current = true;
+
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
       toast({
@@ -364,6 +368,11 @@ export default function IronAssistantPage() {
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
           setMicPermission(false);
           setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
+          toast({
+              title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
+              description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
+              variant: "destructive",
+          });
         } else if (event.error !== 'no-speech') {
           console.error(`Speech Recognition Error: ${event.error}`);
         }
@@ -398,33 +407,9 @@ export default function IronAssistantPage() {
       });
     }
   };
-  
-  const checkMicPermission = async () => {
-    if (!isBrowser || !navigator.permissions) {
-      setMicPermission(false);
-      return;
-    }
-    try {
-      const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-      if (permissionStatus.state === 'granted') {
-        setMicPermission(true);
-        initAssistant();
-      } else {
-        setMicPermission(false);
-      }
-      permissionStatus.onchange = () => {
-        setMicPermission(permissionStatus.state === 'granted');
-        if (permissionStatus.state === 'granted' && !recognitionRef.current) {
-          initAssistant();
-        }
-      };
-    } catch (error) {
-      setMicPermission(false);
-    }
-  };
 
   useEffect(() => {
-    checkMicPermission();
+    initAssistant();
 
     return () => {
       if (recognitionRef.current) {
@@ -512,21 +497,6 @@ export default function IronAssistantPage() {
         <LoaderCircle className="w-24 h-24 text-accent animate-spin" />
        </div>
     )
-  }
-
-  if (micPermission === false) {
-    return (
-      <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
-        <div className="text-center">
-            <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
-            <p className="text-lg text-foreground/80 mt-2 mb-8">सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन की अनुमति दें</p>
-            <Button onClick={initAssistant} size="lg">
-                <Mic className="mr-2 h-5 w-5" />
-                माइक्रोफ़ोन सक्षम करें
-            </Button>
-        </div>
-      </div>
-    );
   }
 
   return (
