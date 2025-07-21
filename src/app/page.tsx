@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2 } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Input } from '@/components/ui/input';
 
 
 interface Message {
@@ -37,6 +38,7 @@ export default function IronAssistantPage() {
   const [showVideoRecorder, setShowVideoRecorder] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [textInput, setTextInput] = useState('');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -253,6 +255,59 @@ export default function IronAssistantPage() {
     }
   };
 
+  const processCommand = async (command: string) => {
+    if (command && !isProcessingRef.current) {
+      stopListening();
+      setIsProcessing(true);
+      setFeedback("सोच रहा हूँ...");
+      setTranscript(command);
+      addMessage('user', command);
+
+      try {
+        const interpreted = await interpretVoiceCommand({ voiceCommand: command });
+        
+        if (interpreted.intent === 'open_website' && interpreted.url) {
+          window.open(interpreted.url, '_blank');
+        } else if (interpreted.intent === 'open_camera') {
+            handleOpenCamera();
+            setIsProcessing(false);
+            setTranscript('');
+            return;
+        } else if (interpreted.intent === 'open_video_recorder') {
+            handleOpenVideoRecorder();
+            setIsProcessing(false);
+            setTranscript('');
+            return;
+        } else if (interpreted.intent === 'open_youtube') {
+            window.open('https://www.youtube.com', '_blank');
+        } else if (interpreted.intent === 'open_whatsapp') {
+            window.open('https://web.whatsapp.com/', '_blank');
+        }
+        
+        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        typeAndSpeak(result.executionResult, result.responseLanguage);
+
+      } catch (error) {
+        console.error("AI Action Error:", error);
+        const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
+        typeAndSpeak(errorMessage, 'hi-IN');
+      } finally {
+        setIsProcessing(false);
+        setTranscript('');
+        // The 'typeAndSpeak' function's onend will handle restarting the listening
+      }
+    }
+  };
+
+  const handleSendMessage = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const command = textInput.trim();
+    if (command) {
+      setTextInput('');
+      await processCommand(command);
+    }
+  };
+
   const initAssistant = async () => {
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
@@ -312,47 +367,7 @@ export default function IronAssistantPage() {
         setTranscript(transcript + interimTranscript);
         
         const command = finalTranscript.trim();
-        if (command && !isProcessingRef.current) {
-          stopListening();
-          setIsProcessing(true);
-          setFeedback("सोच रहा हूँ...");
-          setTranscript(command);
-          addMessage('user', command);
-
-          try {
-            const interpreted = await interpretVoiceCommand({ voiceCommand: command });
-            
-            if (interpreted.intent === 'open_website' && interpreted.url) {
-              window.open(interpreted.url, '_blank');
-            } else if (interpreted.intent === 'open_camera') {
-                handleOpenCamera();
-                setIsProcessing(false);
-                setTranscript('');
-                return;
-            } else if (interpreted.intent === 'open_video_recorder') {
-                handleOpenVideoRecorder();
-                setIsProcessing(false);
-                setTranscript('');
-                return;
-            } else if (interpreted.intent === 'open_youtube') {
-                window.open('https://www.youtube.com', '_blank');
-            } else if (interpreted.intent === 'open_whatsapp') {
-                window.open('https://web.whatsapp.com/', '_blank');
-            }
-            
-            const result = await executePhoneAction({ voiceCommand: interpreted.action });
-            typeAndSpeak(result.executionResult, result.responseLanguage);
-
-          } catch (error) {
-            console.error("AI Action Error:", error);
-            const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
-            typeAndSpeak(errorMessage, 'hi-IN');
-          } finally {
-            setIsProcessing(false);
-            setTranscript('');
-            // The 'typeAndSpeak' function's onend will handle restarting the listening
-          }
-        }
+        processCommand(command);
       };
       
       recognitionRef.current = recognition;
@@ -478,8 +493,20 @@ export default function IronAssistantPage() {
         <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
         <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें'))}</p>
       </div>
+      
+      {messages.length > 1 && (
+        <Button 
+          variant="outline" 
+          size="icon" 
+          className="absolute top-8 right-4 z-10 bg-card/80"
+          onClick={() => setMessages(messages.slice(0, 1))}
+        >
+          <Trash2 className="h-4 w-4" />
+          <span className="sr-only">Clear Chat</span>
+        </Button>
+      )}
 
-      <div className="w-full flex-1 max-w-2xl flex flex-col justify-end pb-28 pt-28">
+      <div className="w-full flex-1 max-w-2xl flex flex-col justify-end pb-40 pt-28">
           <ScrollArea className="flex-1 w-full">
               <div className="space-y-6 pr-4">
                   {messages.map((message) => (
@@ -512,26 +539,32 @@ export default function IronAssistantPage() {
       <div className="absolute bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-sm">
         <div className="flex flex-col items-center">
           {!showCamera && !showVideoRecorder && (
-            <div className="relative flex items-center justify-center mb-4">
-              <div
-                className={cn(
-                  "relative flex items-center justify-center w-32 h-32 md:w-48 md:h-48 rounded-full transition-all duration-300 ease-in-out",
-                  isListening || isRecording ? "bg-accent/20" : "bg-primary/50",
-                )}
-              >
-                <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
-                <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
-                {getIndicatorIcon()}
-              </div>
+            <div
+              className={cn(
+                "relative flex items-center justify-center w-32 h-32 md:w-32 md:h-32 rounded-full transition-all duration-300 ease-in-out mb-4",
+                isListening || isRecording ? "bg-accent/20" : "bg-primary/50",
+              )}
+            >
+              <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
+              <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
+              {getIndicatorIcon()}
             </div>
           )}
           
-          <div className="w-full max-w-2xl min-h-[3rem] flex flex-col items-center text-center px-4">
-            {!showCamera && !showVideoRecorder && (
-              <p className="text-xl md:text-2xl font-light text-foreground/90 break-words">
-                {transcript || <span className="text-foreground/50">...</span>}
-              </p>
-            )}
+          <div className="w-full max-w-2xl flex flex-col items-center text-center px-4">
+            <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
+              <Input 
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                placeholder={transcript || "Sher Singh से कुछ पूछें..."}
+                className="flex-1 bg-card/80 backdrop-blur-sm border-accent/30 focus-visible:ring-accent"
+                disabled={isProcessing}
+              />
+              <Button type="submit" size="icon" disabled={!textInput || isProcessing}>
+                <Send className="h-4 w-4"/>
+                <span className="sr-only">Send</span>
+              </Button>
+            </form>
             
             {renderMainContent()}
           </div>
