@@ -360,7 +360,7 @@ export default function IronAssistantPage() {
 
   const initAssistant = async (fromUserInteraction: boolean = false) => {
     if (isInitializedRef.current && !fromUserInteraction) return;
-
+    
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
       toast({
@@ -371,9 +371,8 @@ export default function IronAssistantPage() {
       setMicPermission(false);
       return;
     }
-
+    
     try {
-      // This will prompt the user for permission if not already granted
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(track => track.stop());
       setMicPermission(true);
@@ -404,31 +403,28 @@ export default function IronAssistantPage() {
   useEffect(() => {
     const checkPermissionsAndInit = async () => {
       if (!isBrowser || !navigator.permissions) {
-        // Fallback for browsers that don't support the Permissions API
         initAssistant();
         return;
       }
       try {
         const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
         if (permissionStatus.state === 'granted') {
-          setMicPermission(true);
           initAssistant();
-        } else if (permissionStatus.state === 'prompt') {
-          // Will wait for user interaction to request permission
-          setMicPermission(null);
-        } else {
+        } else if (permissionStatus.state === 'denied') {
           setMicPermission(false);
           setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
+        } else {
+          setMicPermission(null);
         }
         permissionStatus.onchange = () => {
-          if (permissionStatus.state === 'granted' && !isInitializedRef.current) {
-            initAssistant();
-          }
-          setMicPermission(permissionStatus.state === 'granted');
+            if (permissionStatus.state === 'granted') {
+                initAssistant();
+            } else {
+                setMicPermission(permissionStatus.state === 'granted');
+            }
         };
       } catch (error) {
         console.error("Could not query microphone permission:", error);
-        // Fallback for any errors during permission query
         initAssistant();
       }
     };
