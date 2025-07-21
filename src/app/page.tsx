@@ -411,7 +411,7 @@ export default function IronAssistantPage() {
           if (permissionStatus.state === 'granted') {
             await initAssistant();
           } else {
-            setMicPermission(permissionStatus.state !== 'granted');
+            setMicPermission(false);
           }
         };
       } catch (error) {
@@ -502,7 +502,7 @@ export default function IronAssistantPage() {
     return null;
   }
 
-  if (micPermission === null && !isInitializedRef.current) {
+  if (micPermission !== true) {
     return (
        <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
         <div className="text-center">
