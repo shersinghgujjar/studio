@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle, Camera, Check } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
@@ -25,9 +25,14 @@ export default function IronAssistantPage() {
   const [cameraPermission, setCameraPermission] = useState<boolean | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [showVideoRecorder, setShowVideoRecorder] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
   const isProcessingRef = useRef(isProcessing);
   isProcessingRef.current = isProcessing;
 
@@ -60,7 +65,7 @@ export default function IronAssistantPage() {
     utterance.rate = 1.0;
     utterance.onend = () => {
       // Restart listening after the assistant finishes speaking
-      if (!isProcessingRef.current && !showCamera) {
+      if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
         startListening();
       }
     };
@@ -68,7 +73,22 @@ export default function IronAssistantPage() {
     window.speechSynthesis.speak(utterance);
   };
 
+  const cleanupMedia = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    if (mediaRecorderRef.current) {
+      mediaRecorderRef.current.ondataavailable = null;
+      mediaRecorderRef.current.onstop = null;
+      mediaRecorderRef.current = null;
+    }
+    recordedChunksRef.current = [];
+  }
+
   const handleOpenCamera = async () => {
+    cleanupMedia();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
       setCameraPermission(true);
@@ -100,11 +120,63 @@ export default function IronAssistantPage() {
       const dataUri = canvas.toDataURL('image/jpeg');
       setCapturedImage(dataUri);
       setShowCamera(false);
-      const stream = video.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-      video.srcObject = null;
+      cleanupMedia();
       speak("मैंने फोटो ले ली है।", 'hi-IN');
       startListening();
+    }
+  };
+
+  const handleOpenVideoRecorder = async () => {
+    cleanupMedia();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      setCameraPermission(true);
+      setShowVideoRecorder(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          recordedChunksRef.current.push(event.data);
+        }
+      };
+      mediaRecorderRef.current.onstop = () => {
+        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        setRecordedVideo(url);
+        setShowVideoRecorder(false);
+        cleanupMedia();
+        speak("वीडियो रिकॉर्ड हो गया है।", 'hi-IN');
+        startListening();
+      };
+      speak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
+      stopListening();
+    } catch (error) {
+      console.error('Error accessing media devices:', error);
+      setCameraPermission(false);
+      speak("मैं कैमरे या माइक्रोफ़ोन तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
+      toast({
+        variant: 'destructive',
+        title: 'Media Access Denied',
+        description: 'Please enable camera and microphone permissions.',
+      });
+    }
+  };
+
+  const handleStartRecording = () => {
+    if (mediaRecorderRef.current) {
+      recordedChunksRef.current = [];
+      mediaRecorderRef.current.start();
+      setIsRecording(true);
+      speak("रिकॉर्डिंग शुरू।", 'hi-IN');
+    }
+  };
+
+  const handleStopRecording = () => {
+    if (mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
     }
   };
 
@@ -138,7 +210,7 @@ export default function IronAssistantPage() {
 
       recognition.onend = () => {
         setIsListening(false);
-        if (!isProcessingRef.current && !showCamera) {
+        if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
           startListening();
         }
       };
@@ -174,6 +246,9 @@ export default function IronAssistantPage() {
           setTranscript(command);
           try {
             const interpreted = await interpretVoiceCommand({ voiceCommand: command });
+            
+            setCapturedImage(null);
+            setRecordedVideo(null);
 
             if (interpreted.intent === 'open_website' && interpreted.url) {
               window.open(interpreted.url, '_blank');
@@ -182,11 +257,15 @@ export default function IronAssistantPage() {
                 setIsProcessing(false);
                 setTranscript('');
                 return;
+            } else if (interpreted.intent === 'open_video_recorder') {
+                handleOpenVideoRecorder();
+                setIsProcessing(false);
+                setTranscript('');
+                return;
             }
             
             const result = await executePhoneAction({ voiceCommand: interpreted.action });
             setDetailedAnswer(result.executionResult);
-            setCapturedImage(null); // Clear previous image
             speak(result.executionResult, result.responseLanguage);
 
           } catch (error) {
@@ -197,7 +276,7 @@ export default function IronAssistantPage() {
           } finally {
             setIsProcessing(false);
             setTranscript('');
-            if (!showCamera) {
+            if (!showCamera && !showVideoRecorder) {
               startListening();
             }
           }
@@ -249,10 +328,7 @@ export default function IronAssistantPage() {
         stopListening();
       }
       window.speechSynthesis.cancel();
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-      }
+      cleanupMedia();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -260,6 +336,7 @@ export default function IronAssistantPage() {
   const getIndicatorIcon = () => {
     if (micPermission === false) return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
     if (isProcessing) return <LoaderCircle className="w-20 h-20 md:w-24 md:h-24 text-accent animate-spin" />;
+    if (isRecording) return <CircleDot className="w-20 h-20 md:w-24 md:h-24 text-red-500 animate-pulse" />;
     if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
     return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
@@ -278,6 +355,33 @@ export default function IronAssistantPage() {
             फोटो खींचें
           </Button>
         </div>
+      );
+    }
+
+    if (showVideoRecorder) {
+      return (
+        <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+          <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
+            <CardContent className="p-2">
+              <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
+            </CardContent>
+          </Card>
+          <Button onClick={isRecording ? handleStopRecording : handleStartRecording} size="lg" variant={isRecording ? 'destructive' : 'default'}>
+            {isRecording ? <Square className="mr-2 h-5 w-5" /> : <Video className="mr-2 h-5 w-5" />}
+            {isRecording ? 'रिकॉर्डिंग रोकें' : 'रिकॉर्डिंग शुरू करें'}
+          </Button>
+        </div>
+      );
+    }
+    
+    if (recordedVideo) {
+      return (
+        <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5 w-full max-w-2xl">
+          <CardContent className="p-4 md:p-6 text-left">
+              <p className="text-base md:text-lg text-card-foreground mb-4">वीडियो रिकॉर्ड हो गया है।</p>
+              <video src={recordedVideo} controls className="w-full rounded-md" />
+          </CardContent>
+        </Card>
       );
     }
 
@@ -332,18 +436,18 @@ export default function IronAssistantPage() {
     <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
       <div className="absolute top-8 text-center px-4">
         <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Chiku</h1>
-        <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : 'शुरू करने के लिए बोलें')}</p>
+        <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें'))}</p>
       </div>
 
-      {!showCamera && (
+      {!showCamera && !showVideoRecorder && (
         <div className="relative flex items-center justify-center my-16">
           <div
             className={cn(
               "relative flex items-center justify-center w-48 h-48 md:w-64 md:h-64 rounded-full transition-all duration-300 ease-in-out",
-              isListening ? "bg-accent/20" : "bg-primary/50",
+              isListening || isRecording ? "bg-accent/20" : "bg-primary/50",
             )}
           >
-            <div className={cn("absolute inset-0 rounded-full", isListening && "animate-pulse-glow")}></div>
+            <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
             <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
             {getIndicatorIcon()}
           </div>
@@ -351,7 +455,7 @@ export default function IronAssistantPage() {
       )}
       
       <div className="w-full max-w-2xl min-h-[6rem] flex flex-col items-center text-center px-4 mt-8">
-        {!showCamera && (
+        {!showCamera && !showVideoRecorder && (
           <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words mb-8">
             {transcript || <span className="text-foreground/50">...</span>}
           </p>
