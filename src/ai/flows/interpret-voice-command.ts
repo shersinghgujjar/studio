@@ -4,7 +4,7 @@
  * @fileOverview This file defines a Genkit flow for interpreting user voice commands.
  *
  * - interpretVoiceCommand - A function that takes voice input and returns the interpreted intent.
- * - InterpretVoiceCommandInput - The input type for the interpretVoiceCommand function.
+ * - InterpretVoiceCommandInput - The input type for the interpretVoicecommand function.
  * - InterpretVoiceCommandOutput - The return type for the interpretVoiceCommand function.
  */
 
