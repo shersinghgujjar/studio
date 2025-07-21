@@ -13,6 +13,7 @@ import Image from 'next/image';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 
 interface Message {
@@ -159,16 +160,16 @@ export default function IronAssistantPage() {
 
   const handleOpenCamera = async () => {
     cleanupMedia();
+    setShowCamera(true);
+    stopListening();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
       setCameraPermission(true);
-      setShowCamera(true);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
       const confirmationText = "कैमरा खुल गया है।";
       typeAndSpeak(confirmationText, 'hi-IN');
-      stopListening();
     } catch (error) {
       console.error('Error accessing camera:', error);
       setCameraPermission(false);
@@ -202,10 +203,11 @@ export default function IronAssistantPage() {
 
   const handleOpenVideoRecorder = async () => {
     cleanupMedia();
+    setShowVideoRecorder(true);
+    stopListening();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       setCameraPermission(true);
-      setShowVideoRecorder(true);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
@@ -228,7 +230,6 @@ export default function IronAssistantPage() {
       };
       const readyText = "वीडियो रिकॉर्डर तैयार है।";
       typeAndSpeak(readyText, 'hi-IN');
-      stopListening();
     } catch (error) {
       console.error('Error accessing media devices:', error);
       setCameraPermission(false);
@@ -455,7 +456,15 @@ export default function IronAssistantPage() {
               <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
             </CardContent>
           </Card>
-          <Button onClick={handleCapturePhoto} size="lg">
+          {cameraPermission === false && (
+            <Alert variant="destructive">
+              <AlertTitle>Camera Access Denied</AlertTitle>
+              <AlertDescription>
+                Please enable camera permissions in your browser settings to take photos.
+              </AlertDescription>
+            </Alert>
+          )}
+          <Button onClick={handleCapturePhoto} size="lg" disabled={cameraPermission === false}>
             <Camera className="mr-2 h-5 w-5" />
             फोटो खींचें
           </Button>
@@ -471,7 +480,15 @@ export default function IronAssistantPage() {
               <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
             </CardContent>
           </Card>
-          <Button onClick={isRecording ? handleStopRecording : handleStartRecording} size="lg" variant={isRecording ? 'destructive' : 'default'}>
+          {cameraPermission === false && (
+            <Alert variant="destructive">
+              <AlertTitle>Camera Access Denied</AlertTitle>
+              <AlertDescription>
+                Please enable camera and microphone permissions to record videos.
+              </AlertDescription>
+            </Alert>
+          )}
+          <Button onClick={isRecording ? handleStopRecording : handleStartRecording} size="lg" variant={isRecording ? 'destructive' : 'default'} disabled={cameraPermission === false}>
             {isRecording ? <Square className="mr-2 h-5 w-5" /> : <Video className="mr-2 h-5 w-5" />}
             {isRecording ? 'रिकॉर्डिंग रोकें' : 'रिकॉर्डिंग शुरू करें'}
           </Button>
