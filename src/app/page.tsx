@@ -87,7 +87,6 @@ export default function IronAssistantPage() {
   const typeAndSpeak = (text: string, lang: string = 'hi-IN') => {
     if (!isBrowser || !window.speechSynthesis) return;
 
-    // Add an empty message for the assistant that we will fill
     const messageId = generateUniqueId();
     setMessages(prev => [...prev, { id: messageId, type: 'assistant', content: '', language: lang }]);
 
@@ -106,17 +105,15 @@ export default function IronAssistantPage() {
       if (charIndex > text.length) {
         clearInterval(typeInterval);
       }
-    }, 50); // Adjust typing speed here
+    }, 50);
 
     utterance.onend = () => {
       clearInterval(typeInterval);
-      // Ensure the full message is displayed
       setMessages(prev =>
         prev.map(msg =>
           msg.id === messageId ? { ...msg, content: text } : msg
         )
       );
-      // Restart listening after a 5 second delay after the assistant finishes speaking
       setTimeout(() => {
         if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
           startListening();
@@ -152,13 +149,11 @@ export default function IronAssistantPage() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
-      const confirmationText = "कैमरा खुल गया है।";
-      typeAndSpeak(confirmationText, 'hi-IN');
+      typeAndSpeak("कैमरा खुल गया है।", 'hi-IN');
     } catch (error) {
       console.error('Error accessing camera:', error);
       setCameraPermission(false);
-      const errorText = "मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।";
-      typeAndSpeak(errorText, 'hi-IN');
+      typeAndSpeak("मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
       toast({
         variant: 'destructive',
         title: 'Camera Access Denied',
@@ -176,9 +171,8 @@ export default function IronAssistantPage() {
       canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
       const dataUri = canvas.toDataURL('image/jpeg');
       
-      const confirmationText = "मैंने फोटो ले ली है।";
       addMessage('image', dataUri);
-      typeAndSpeak(confirmationText, 'hi-IN');
+      typeAndSpeak("मैंने फोटो ले ली है।", 'hi-IN');
       
       setShowCamera(false);
       cleanupMedia();
@@ -205,20 +199,17 @@ export default function IronAssistantPage() {
         const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
         const url = URL.createObjectURL(blob);
         
-        const confirmationText = "वीडियो रिकॉर्ड हो गया है।";
         addMessage('video', url);
-        typeAndSpeak(confirmationText, 'hi-IN');
+        typeAndSpeak("वीडियो रिकॉर्ड हो गया है।", 'hi-IN');
 
         setShowVideoRecorder(false);
         cleanupMedia();
       };
-      const readyText = "वीडियो रिकॉर्डर तैयार है।";
-      typeAndSpeak(readyText, 'hi-IN');
+      typeAndSpeak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
     } catch (error) {
       console.error('Error accessing media devices:', error);
       setCameraPermission(false);
-      const errorText = "मैं कैमरे या माइक्रोफ़ोन तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।";
-      typeAndSpeak(errorText, 'hi-IN');
+      typeAndSpeak("मैं कैमरे या माइक्रोफ़ोन तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
       toast({
         variant: 'destructive',
         title: 'Media Access Denied',
@@ -232,8 +223,7 @@ export default function IronAssistantPage() {
       recordedChunksRef.current = [];
       mediaRecorderRef.current.start();
       setIsRecording(true);
-      const recordingText = "रिकॉर्डिंग शुरू।";
-      typeAndSpeak(recordingText, 'hi-IN');
+      typeAndSpeak("रिकॉर्डिंग शुरू।", 'hi-IN');
     }
   };
 
@@ -380,6 +370,7 @@ export default function IronAssistantPage() {
       if (!isInitializedRef.current) {
         setupSpeechRecognition();
         const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+        setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
         typeAndSpeak(welcomeText, 'hi-IN');
         isInitializedRef.current = true;
       }
@@ -402,30 +393,31 @@ export default function IronAssistantPage() {
 
   useEffect(() => {
     const checkPermissionsAndInit = async () => {
-      if (!isBrowser || !navigator.permissions) {
-        initAssistant();
+      if (!isBrowser) return;
+      if (!navigator.permissions) {
+        await initAssistant();
         return;
       }
       try {
         const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
         if (permissionStatus.state === 'granted') {
-          initAssistant();
+          await initAssistant();
         } else if (permissionStatus.state === 'denied') {
           setMicPermission(false);
           setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
         } else {
           setMicPermission(null);
         }
-        permissionStatus.onchange = () => {
-            if (permissionStatus.state === 'granted') {
-                initAssistant();
-            } else {
-                setMicPermission(permissionStatus.state === 'granted');
-            }
+        permissionStatus.onchange = async () => {
+          if (permissionStatus.state === 'granted') {
+            await initAssistant();
+          } else {
+            setMicPermission(permissionStatus.state === 'granted');
+          }
         };
       } catch (error) {
         console.error("Could not query microphone permission:", error);
-        initAssistant();
+        await initAssistant();
       }
     };
 
