@@ -398,26 +398,33 @@ export default function IronAssistantPage() {
       });
     }
   };
-
-  useEffect(() => {
-    if (isBrowser && navigator.permissions) {
-      navigator.permissions.query({ name: 'microphone' as PermissionName }).then((permissionStatus) => {
-        if (permissionStatus.state === 'granted') {
+  
+  const checkMicPermission = async () => {
+    if (!isBrowser || !navigator.permissions) {
+      setMicPermission(false);
+      return;
+    }
+    try {
+      const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+      if (permissionStatus.state === 'granted') {
+        setMicPermission(true);
+        initAssistant();
+      } else {
+        setMicPermission(false);
+      }
+      permissionStatus.onchange = () => {
+        setMicPermission(permissionStatus.state === 'granted');
+        if (permissionStatus.state === 'granted' && !recognitionRef.current) {
           initAssistant();
-        } else {
-          setMicPermission(false);
         }
-        permissionStatus.onchange = () => {
-          if (permissionStatus.state === 'granted') {
-            initAssistant();
-          } else {
-            setMicPermission(false);
-          }
-        };
-      });
-    } else {
+      };
+    } catch (error) {
       setMicPermission(false);
     }
+  };
+
+  useEffect(() => {
+    checkMicPermission();
 
     return () => {
       if (recognitionRef.current) {
