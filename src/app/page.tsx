@@ -294,7 +294,8 @@ export default function IronAssistantPage() {
   };
 
   const setupSpeechRecognition = () => {
-    if (!SpeechRecognition) return;
+    if (!SpeechRecognition || recognitionRef.current) return;
+
     const recognition = new SpeechRecognition() as CustomSpeechRecognition;
     recognition.continuous = false;
     recognition.interimResults = true;
@@ -394,29 +395,27 @@ export default function IronAssistantPage() {
     const checkPermissionsAndInit = async () => {
       if (!isBrowser) return;
       if (!navigator.permissions) {
-        await initAssistant();
+        // Fallback for browsers that don't support Permissions API
+        setMicPermission(null); 
         return;
       }
       try {
         const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
         if (permissionStatus.state === 'granted') {
+          setMicPermission(true);
           await initAssistant();
         } else if (permissionStatus.state === 'denied') {
           setMicPermission(false);
           setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
         } else {
-          setMicPermission(null);
+          setMicPermission(null); // prompt
         }
-        permissionStatus.onchange = async () => {
-          if (permissionStatus.state === 'granted') {
-            await initAssistant();
-          } else {
-            setMicPermission(false);
-          }
+        permissionStatus.onchange = () => {
+          setMicPermission(permissionStatus.state === 'granted');
         };
       } catch (error) {
         console.error("Could not query microphone permission:", error);
-        await initAssistant();
+        setMicPermission(null); // Assume we need to prompt
       }
     };
 
@@ -603,3 +602,5 @@ export default function IronAssistantPage() {
     </div>
   );
 }
+
+    
