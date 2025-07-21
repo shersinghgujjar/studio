@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -9,6 +10,16 @@ import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+
+interface Message {
+  id: number;
+  type: 'user' | 'assistant' | 'image' | 'video';
+  content: string;
+  language?: string;
+}
 
 interface CustomSpeechRecognition extends SpeechRecognition {}
 
@@ -20,23 +31,30 @@ export default function IronAssistantPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [feedback, setFeedback] = useState("शुरू करने के लिए क्लिक करें");
-  const [detailedAnswer, setDetailedAnswer] = useState('');
   const [micPermission, setMicPermission] = useState<boolean | null>(null);
   const [cameraPermission, setCameraPermission] = useState<boolean | null>(null);
   const [showCamera, setShowCamera] = useState(false);
-  const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [showVideoRecorder, setShowVideoRecorder] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const isProcessingRef = useRef(isProcessing);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   isProcessingRef.current = isProcessing;
 
   const { toast } = useToast();
+
+  const addMessage = (type: Message['type'], content: string, language?: string) => {
+    setMessages(prev => [...prev, { id: prev.length, type, content, language }]);
+  };
+  
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const startListening = () => {
     if (recognitionRef.current && !isListening) {
@@ -98,12 +116,16 @@ export default function IronAssistantPage() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
-      speak("कैमरा खुल गया है।", 'hi-IN');
+      const confirmationText = "कैमरा खुल गया है।";
+      addMessage('assistant', confirmationText, 'hi-IN');
+      speak(confirmationText, 'hi-IN');
       stopListening();
     } catch (error) {
       console.error('Error accessing camera:', error);
       setCameraPermission(false);
-      speak("मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
+      const errorText = "मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।";
+      addMessage('assistant', errorText, 'hi-IN');
+      speak(errorText, 'hi-IN');
       toast({
         variant: 'destructive',
         title: 'Camera Access Denied',
@@ -120,10 +142,13 @@ export default function IronAssistantPage() {
       canvas.height = video.videoHeight;
       canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
       const dataUri = canvas.toDataURL('image/jpeg');
-      setCapturedImage(dataUri);
+      
+      const confirmationText = "मैंने फोटो ले ली है।";
+      addMessage('image', dataUri);
+      speak(confirmationText, 'hi-IN');
+      
       setShowCamera(false);
       cleanupMedia();
-      speak("मैंने फोटो ले ली है।", 'hi-IN');
     }
   };
 
@@ -145,17 +170,24 @@ export default function IronAssistantPage() {
       mediaRecorderRef.current.onstop = () => {
         const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
         const url = URL.createObjectURL(blob);
-        setRecordedVideo(url);
+        
+        const confirmationText = "वीडियो रिकॉर्ड हो गया है।";
+        addMessage('video', url);
+        speak(confirmationText, 'hi-IN');
+
         setShowVideoRecorder(false);
         cleanupMedia();
-        speak("वीडियो रिकॉर्ड हो गया है।", 'hi-IN');
       };
-      speak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
+      const readyText = "वीडियो रिकॉर्डर तैयार है।";
+      addMessage('assistant', readyText, 'hi-IN');
+      speak(readyText, 'hi-IN');
       stopListening();
     } catch (error) {
       console.error('Error accessing media devices:', error);
       setCameraPermission(false);
-      speak("मैं कैमरे या माइक्रोफ़ोन तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
+      const errorText = "मैं कैमरे या माइक्रोफ़ोन तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।";
+      addMessage('assistant', errorText, 'hi-IN');
+      speak(errorText, 'hi-IN');
       toast({
         variant: 'destructive',
         title: 'Media Access Denied',
@@ -169,7 +201,9 @@ export default function IronAssistantPage() {
       recordedChunksRef.current = [];
       mediaRecorderRef.current.start();
       setIsRecording(true);
-      speak("रिकॉर्डिंग शुरू।", 'hi-IN');
+      const recordingText = "रिकॉर्डिंग शुरू।";
+      addMessage('assistant', recordingText, 'hi-IN');
+      speak(recordingText, 'hi-IN');
     }
   };
 
@@ -244,12 +278,11 @@ export default function IronAssistantPage() {
           setIsProcessing(true);
           setFeedback("सोच रहा हूँ...");
           setTranscript(command);
+          addMessage('user', command);
+
           try {
             const interpreted = await interpretVoiceCommand({ voiceCommand: command });
             
-            setCapturedImage(null);
-            setRecordedVideo(null);
-
             if (interpreted.intent === 'open_website' && interpreted.url) {
               window.open(interpreted.url, '_blank');
             } else if (interpreted.intent === 'open_camera') {
@@ -269,13 +302,13 @@ export default function IronAssistantPage() {
             }
             
             const result = await executePhoneAction({ voiceCommand: interpreted.action });
-            setDetailedAnswer(result.executionResult);
+            addMessage('assistant', result.executionResult, result.responseLanguage);
             speak(result.executionResult, result.responseLanguage);
 
           } catch (error) {
             console.error("AI Action Error:", error);
             const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
-            setDetailedAnswer(errorMessage);
+            addMessage('assistant', errorMessage, 'hi-IN');
             speak(errorMessage, 'hi-IN');
           } finally {
             setIsProcessing(false);
@@ -286,7 +319,9 @@ export default function IronAssistantPage() {
       };
       
       recognitionRef.current = recognition;
-      speak("नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।", 'hi-IN');
+      const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+      addMessage('assistant', welcomeText, 'hi-IN');
+      speak(welcomeText, 'hi-IN');
 
     } catch (error) {
       console.error("Microphone permission error:", error);
@@ -375,38 +410,6 @@ export default function IronAssistantPage() {
       );
     }
     
-    if (recordedVideo) {
-      return (
-        <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5 w-full max-w-2xl">
-          <CardContent className="p-4 md:p-6 text-left">
-              <p className="text-base md:text-lg text-card-foreground mb-4">वीडियो रिकॉर्ड हो गया है।</p>
-              <video src={recordedVideo} controls className="w-full rounded-md" />
-          </CardContent>
-        </Card>
-      );
-    }
-
-    if (capturedImage) {
-      return (
-        <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5 w-full max-w-2xl">
-          <CardContent className="p-4 md:p-6 text-left">
-              <p className="text-base md:text-lg text-card-foreground mb-4">मैंने फोटो ले ली है।</p>
-              <Image src={capturedImage} alt="Captured image" width={600} height={450} className="rounded-md" />
-          </CardContent>
-        </Card>
-      );
-    }
-    
-    if (detailedAnswer) {
-      return (
-        <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5 w-full max-w-2xl">
-          <CardContent className="p-4 md:p-6 text-left">
-            <p className="text-base md:text-lg text-card-foreground">{detailedAnswer}</p>
-          </CardContent>
-        </Card>
-      );
-    }
-    
     return null;
   }
 
@@ -434,36 +437,69 @@ export default function IronAssistantPage() {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
+    <div className="flex flex-col items-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
       <div className="absolute top-8 text-center px-4">
         <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
         <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें'))}</p>
       </div>
 
-      {!showCamera && !showVideoRecorder && (
-        <div className="relative flex items-center justify-center my-16">
-          <div
-            className={cn(
-              "relative flex items-center justify-center w-48 h-48 md:w-64 md:h-64 rounded-full transition-all duration-300 ease-in-out",
-              isListening || isRecording ? "bg-accent/20" : "bg-primary/50",
+      <div className="w-full flex-1 max-w-2xl flex flex-col justify-end pb-28 pt-28">
+          <ScrollArea className="flex-1 w-full">
+              <div className="space-y-6 pr-4">
+                  {messages.map((message) => (
+                      <div key={message.id} className={cn("flex items-end gap-3", message.type === 'user' && "justify-end")}>
+                          {message.type !== 'user' && (
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src="/sher-singh-avatar.png" alt="Sher Singh" />
+                                <AvatarFallback>SS</AvatarFallback>
+                              </Avatar>
+                          )}
+                          <div className={cn("rounded-lg p-3 max-w-sm md:max-w-md", 
+                              message.type === 'user' ? "bg-primary text-primary-foreground" : "bg-card/80 backdrop-blur-sm border border-accent/30"
+                          )}>
+                              {message.type === 'image' && <Image src={message.content} alt="Captured image" width={300} height={225} className="rounded-md" />}
+                              {message.type === 'video' && <video src={message.content} controls className="w-full rounded-md" />}
+                              {message.type !== 'image' && message.type !== 'video' && <p className="text-base">{message.content}</p>}
+                          </div>
+                           {message.type === 'user' && (
+                              <Avatar className="h-10 w-10">
+                                <AvatarFallback>You</AvatarFallback>
+                              </Avatar>
+                          )}
+                      </div>
+                  ))}
+                  <div ref={messagesEndRef} />
+              </div>
+          </ScrollArea>
+      </div>
+
+      <div className="absolute bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-sm">
+        <div className="flex flex-col items-center">
+          {!showCamera && !showVideoRecorder && (
+            <div className="relative flex items-center justify-center mb-4">
+              <div
+                className={cn(
+                  "relative flex items-center justify-center w-32 h-32 md:w-48 md:h-48 rounded-full transition-all duration-300 ease-in-out",
+                  isListening || isRecording ? "bg-accent/20" : "bg-primary/50",
+                )}
+              >
+                <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
+                <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
+                {getIndicatorIcon()}
+              </div>
+            </div>
+          )}
+          
+          <div className="w-full max-w-2xl min-h-[3rem] flex flex-col items-center text-center px-4">
+            {!showCamera && !showVideoRecorder && (
+              <p className="text-xl md:text-2xl font-light text-foreground/90 break-words">
+                {transcript || <span className="text-foreground/50">...</span>}
+              </p>
             )}
-          >
-            <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
-            <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
-            {getIndicatorIcon()}
+            
+            {renderMainContent()}
           </div>
         </div>
-      )}
-      
-      <div className="w-full max-w-2xl min-h-[6rem] flex flex-col items-center text-center px-4 mt-8">
-        {!showCamera && !showVideoRecorder && (
-          <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words mb-8">
-            {transcript || <span className="text-foreground/50">...</span>}
-          </p>
-        )}
-        
-        {renderMainContent()}
-
       </div>
     </div>
   );
