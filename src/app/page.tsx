@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2 } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
@@ -33,7 +33,7 @@ export default function IronAssistantPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [feedback, setFeedback] = useState("शुरू करने के लिए क्लिक करें");
-  const [micPermission, setMicPermission] = useState<boolean | null>(null);
+  const [micPermission, setMicPermission] = useState<PermissionState | 'not-supported' | null>(null);
   const [cameraPermission, setCameraPermission] = useState<boolean | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const [showVideoRecorder, setShowVideoRecorder] = useState(false);
@@ -319,7 +319,7 @@ export default function IronAssistantPage() {
     recognition.onerror = (event) => {
       setIsListening(false);
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setMicPermission(false);
+        setMicPermission('denied');
         setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
         toast({
             title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
@@ -353,19 +353,14 @@ export default function IronAssistantPage() {
     
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
-      toast({
-        title: "ब्राउज़र समर्थित नहीं है",
-        description: "आपका ब्राउज़र वेब स्पीच एपीआई का समर्थन नहीं करता है।",
-        variant: "destructive",
-      });
-      setMicPermission(false);
+      setMicPermission('not-supported');
       return;
     }
     
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(track => track.stop());
-      setMicPermission(true);
+      setMicPermission('granted');
 
       if (!isInitializedRef.current) {
         setupSpeechRecognition();
@@ -379,14 +374,9 @@ export default function IronAssistantPage() {
 
     } catch (error) {
       console.error("Microphone permission error:", error);
-      setMicPermission(false);
-      setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
-      if (fromUserInteraction) {
-        toast({
-          title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
-          description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
-          variant: "destructive",
-        });
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        setMicPermission('denied');
+        setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
       }
     }
   };
@@ -394,28 +384,28 @@ export default function IronAssistantPage() {
   useEffect(() => {
     const checkPermissionsAndInit = async () => {
       if (!isBrowser) return;
+      if (!SpeechRecognition) {
+          setMicPermission('not-supported');
+          return;
+      }
       if (!navigator.permissions) {
-        // Fallback for browsers that don't support Permissions API
-        setMicPermission(null); 
+        setMicPermission('prompt');
         return;
       }
       try {
         const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+        setMicPermission(permissionStatus.state);
+
         if (permissionStatus.state === 'granted') {
-          setMicPermission(true);
           await initAssistant();
-        } else if (permissionStatus.state === 'denied') {
-          setMicPermission(false);
-          setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
-        } else {
-          setMicPermission(null); // prompt
         }
+        
         permissionStatus.onchange = () => {
-          setMicPermission(permissionStatus.state === 'granted');
+          setMicPermission(permissionStatus.state);
         };
       } catch (error) {
         console.error("Could not query microphone permission:", error);
-        setMicPermission(null); // Assume we need to prompt
+        setMicPermission('prompt'); // Assume we need to prompt
       }
     };
 
@@ -436,7 +426,7 @@ export default function IronAssistantPage() {
   }, []);
 
   const getIndicatorIcon = () => {
-    if (micPermission === false) return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
+    if (micPermission === 'denied') return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
     if (isProcessing) return <LoaderCircle className="w-20 h-20 md:w-24 md:h-24 text-accent animate-spin" />;
     if (isRecording) return <CircleDot className="w-20 h-20 md:w-24 md:h-24 text-red-500 animate-pulse" />;
     if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
@@ -501,13 +491,34 @@ export default function IronAssistantPage() {
     return null;
   }
 
-  if (micPermission !== true) {
+  if (micPermission !== 'granted') {
     return (
        <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
-        <div className="text-center">
+        <div className="text-center max-w-lg">
             <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
             <p className="text-lg text-foreground/80 mt-4 mb-8">सहायक का उपयोग करने के लिए माइक्रोफ़ोन सक्षम करें।</p>
-            <Button onClick={() => initAssistant(true)} size="lg">
+            
+            {micPermission === 'denied' && (
+              <Alert variant="destructive" className="mb-8">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Microphone Access Denied</AlertTitle>
+                <AlertDescription>
+                  You have denied microphone access. To use the assistant, please enable it in your browser's site settings for this page.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {micPermission === 'not-supported' && (
+              <Alert variant="destructive" className="mb-8">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Browser Not Supported</AlertTitle>
+                <AlertDescription>
+                  Your browser does not support the Web Speech API required for this assistant.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <Button onClick={() => initAssistant(true)} size="lg" disabled={micPermission === 'denied' || micPermission === 'not-supported'}>
                 <Mic className="mr-2 h-5 w-5" />
                 माइक्रोफ़ोन सक्षम करें
             </Button>
@@ -602,5 +613,7 @@ export default function IronAssistantPage() {
     </div>
   );
 }
+
+    
 
     
