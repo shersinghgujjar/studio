@@ -256,45 +256,52 @@ export default function IronAssistantPage() {
   };
 
   const processCommand = async (command: string) => {
-    if (command && !isProcessingRef.current) {
-      stopListening();
-      setIsProcessing(true);
-      setFeedback("सोच रहा हूँ...");
-      setTranscript(command);
-      addMessage('user', command);
+    if (!command || isProcessingRef.current) return;
+    
+    stopListening();
+    setIsProcessing(true);
+    setFeedback("सोच रहा हूँ...");
+    setTranscript(command);
+    addMessage('user', command);
 
-      try {
-        const interpreted = await interpretVoiceCommand({ voiceCommand: command });
-        
-        if (interpreted.intent === 'open_website' && interpreted.url) {
-          window.open(interpreted.url, '_blank');
-        } else if (interpreted.intent === 'open_camera') {
-            handleOpenCamera();
-            setIsProcessing(false);
-            setTranscript('');
-            return;
-        } else if (interpreted.intent === 'open_video_recorder') {
-            handleOpenVideoRecorder();
-            setIsProcessing(false);
-            setTranscript('');
-            return;
-        } else if (interpreted.intent === 'open_youtube') {
-            window.open('https://www.youtube.com', '_blank');
-        } else if (interpreted.intent === 'open_whatsapp') {
-            window.open('https://web.whatsapp.com/', '_blank');
-        }
-        
-        const result = await executePhoneAction({ voiceCommand: interpreted.action });
-        typeAndSpeak(result.executionResult, result.responseLanguage);
+    try {
+      const interpreted = await interpretVoiceCommand({ voiceCommand: command });
 
-      } catch (error) {
-        console.error("AI Action Error:", error);
-        const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
-        typeAndSpeak(errorMessage, 'hi-IN');
-      } finally {
+      if (interpreted.intent === 'open_camera') {
+        await handleOpenCamera();
         setIsProcessing(false);
         setTranscript('');
-        // The 'typeAndSpeak' function's onend will handle restarting the listening
+        return;
+      }
+      
+      if (interpreted.intent === 'open_video_recorder') {
+        await handleOpenVideoRecorder();
+        setIsProcessing(false);
+        setTranscript('');
+        return;
+      }
+
+      if (interpreted.intent === 'open_website' && interpreted.url) {
+        window.open(interpreted.url, '_blank');
+      } else if (interpreted.intent === 'open_youtube') {
+        window.open('https://www.youtube.com', '_blank');
+      } else if (interpreted.intent === 'open_whatsapp') {
+        window.open('https://web.whatsapp.com/', '_blank');
+      }
+      
+      const result = await executePhoneAction({ voiceCommand: interpreted.action });
+      typeAndSpeak(result.executionResult, result.responseLanguage);
+
+    } catch (error) {
+      console.error("AI Action Error:", error);
+      const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
+      typeAndSpeak(errorMessage, 'hi-IN');
+    } finally {
+      // For actions that don't call typeAndSpeak (like camera), we reset processing state here
+      // For others, typeAndSpeak's onend will restart listening, so we just reset processing state.
+      if (interpreted.intent !== 'open_camera' && interpreted.intent !== 'open_video_recorder') {
+          setIsProcessing(false);
+          setTranscript('');
       }
     }
   };
@@ -339,7 +346,10 @@ export default function IronAssistantPage() {
       recognition.onend = () => {
         setIsListening(false);
         if (!isProcessingRef.current && !showCamera && !showVideoRecorder && !window.speechSynthesis.speaking) {
-          startListening();
+          // Add a short delay to prevent instant re-triggering
+          setTimeout(() => {
+             startListening();
+          }, 100);
         }
       };
 
@@ -354,20 +364,17 @@ export default function IronAssistantPage() {
       };
 
       recognition.onresult = async (event) => {
-        let finalTranscript = '';
-        let interimTranscript = '';
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          if (event.results[i].isFinal) {
-            finalTranscript += event.results[i][0].transcript;
-          } else {
-            interimTranscript += event.results[i][0].transcript;
-          }
-        }
-
-        setTranscript(transcript + interimTranscript);
+        const finalTranscript = Array.from(event.results)
+          .map(result => result[0])
+          .map(result => result.transcript)
+          .join('');
         
-        const command = finalTranscript.trim();
-        processCommand(command);
+        if (event.results[event.results.length - 1].isFinal) {
+          setTranscript('');
+          await processCommand(finalTranscript.trim());
+        } else {
+          setTranscript(finalTranscript);
+        }
       };
       
       recognitionRef.current = recognition;
