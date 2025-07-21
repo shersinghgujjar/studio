@@ -77,6 +77,15 @@ Here are examples of how to respond to different actions:
 - Action (English): "open YouTube"
   - Your response: { "executionResult": "यूट्यूब खोल रहा हूँ।", "responseLanguage": "hi-IN" }
 
+- Action (Hindi): "यूट्यूब खोलो"
+  - Your response: { "executionResult": "यूट्यूब खोल रहा हूँ।", "responseLanguage": "hi-IN" }
+
+- Action (English): "open WhatsApp"
+  - Your response: { "executionResult": "व्हाट्सएप खोल रहा हूँ।", "responseLanguage": "hi-IN" }
+
+- Action (English): "open phone"
+  - Your response: { "executionResult": "फ़ोन ऐप खोल रहा हूँ।", "responseLanguage": "hi-IN" }
+
 - Action (English): "open google.com"
   - Your response: { "executionResult": "आपके लिए google.com खोल रहा हूँ।", "responseLanguage": "hi-IN" }
 

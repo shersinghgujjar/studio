@@ -262,6 +262,8 @@ export default function IronAssistantPage() {
                 setIsProcessing(false);
                 setTranscript('');
                 return;
+            } else if (interpreted.intent === 'open_youtube') {
+                window.open('https://www.youtube.com', '_blank');
             }
             
             const result = await executePhoneAction({ voiceCommand: interpreted.action });

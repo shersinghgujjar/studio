@@ -19,7 +19,7 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.')
 });
@@ -46,7 +46,14 @@ Here are some examples:
 - User command: "open any website" -> intent: "search", action: "open any website"
 - User command: "Launch Chrome" -> intent: "open_app", action: "Launch Chrome"
 - User command: "abre Chrome" -> intent: "open_app", action: "abre Chrome"
-- User command: "open YouTube" -> intent: "open_app", action: "open YouTube"
+- User command: "open YouTube" -> intent: "open_youtube", action: "open YouTube"
+- User command: "start youtube" -> intent: "open_youtube", action: "start youtube"
+- User command: "यूट्यूब खोलो" -> intent: "open_youtube", action: "यूट्यूब खोलो"
+- User command: "open WhatsApp" -> intent: "open_whatsapp", action: "open WhatsApp"
+- User command: "व्हाट्सएप खोलो" -> intent: "open_whatsapp", action: "व्हाट्सएप खोलो"
+- User command: "open phone" -> intent: "open_dialer", action: "open phone"
+- User command: "open dialer" -> intent: "open_dialer", action: "open dialer"
+- User command: "फोन खोलो" -> intent: "open_dialer", action: "फोन खोलो"
 - User command: "open any app" -> intent: "search", action: "open any app"
 - User command: "What's the weather like in Paris?" -> intent: "search", action: "What's the weather like in Paris?"
 - User command: "भारत की राजधानी क्या है?" -> intent: "search", action: "भारत की राजधानी क्या है?"
