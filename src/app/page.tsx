@@ -286,7 +286,7 @@ export default function IronAssistantPage() {
       };
       
       recognitionRef.current = recognition;
-      speak("नमस्ते! मैं चीकू हूँ। मैं आपकी सहायता के लिए तैयार हूँ।", 'hi-IN');
+      speak("नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।", 'hi-IN');
 
     } catch (error) {
       console.error("Microphone permission error:", error);
@@ -422,7 +422,7 @@ export default function IronAssistantPage() {
     return (
       <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
         <div className="text-center">
-            <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Chiku</h1>
+            <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
             <p className="text-lg text-foreground/80 mt-2 mb-8">सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन की अनुमति दें</p>
             <Button onClick={initAssistant} size="lg">
                 <Mic className="mr-2 h-5 w-5" />
@@ -436,7 +436,7 @@ export default function IronAssistantPage() {
   return (
     <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
       <div className="absolute top-8 text-center px-4">
-        <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Chiku</h1>
+        <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
         <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें'))}</p>
       </div>
 
