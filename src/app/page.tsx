@@ -275,8 +275,6 @@ export default function IronAssistantPage() {
       console.error("AI Action Error:", error);
       const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
       typeAndSpeak(errorMessage, 'hi-IN');
-      setIsProcessing(false);
-      setTranscript('');
     } finally {
       const interpreted = await interpretVoiceCommand({ voiceCommand: command });
       if (interpreted.intent !== 'open_camera' && interpreted.intent !== 'open_video_recorder') {
@@ -296,6 +294,7 @@ export default function IronAssistantPage() {
   };
 
   const setupSpeechRecognition = () => {
+    if (!SpeechRecognition) return;
     const recognition = new SpeechRecognition() as CustomSpeechRecognition;
     recognition.continuous = false;
     recognition.interimResults = true;
@@ -373,9 +372,9 @@ export default function IronAssistantPage() {
         setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
         typeAndSpeak(welcomeText, 'hi-IN');
         isInitializedRef.current = true;
+      } else {
+        startListening();
       }
-      
-      startListening();
 
     } catch (error) {
       console.error("Microphone permission error:", error);
@@ -412,7 +411,7 @@ export default function IronAssistantPage() {
           if (permissionStatus.state === 'granted') {
             await initAssistant();
           } else {
-            setMicPermission(permissionStatus.state === 'granted');
+            setMicPermission(permissionStatus.state !== 'granted');
           }
         };
       } catch (error) {
