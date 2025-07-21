@@ -6,6 +6,7 @@ import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { Button } from '@/components/ui/button';
 
 interface CustomSpeechRecognition extends SpeechRecognition {}
 
@@ -16,8 +17,8 @@ export default function IronAssistantPage() {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [feedback, setFeedback] = useState("शुरू हो रहा है...");
-  const [hasPermission, setHasPermission] = useState(false);
+  const [feedback, setFeedback] = useState("शुरू करने के लिए क्लिक करें");
+  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const isProcessingRef = useRef(isProcessing);
@@ -59,8 +60,8 @@ export default function IronAssistantPage() {
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   };
-
-  useEffect(() => {
+  
+  const initAssistant = async () => {
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
       toast({
@@ -68,103 +69,122 @@ export default function IronAssistantPage() {
         description: "आपका ब्राउज़र वेब स्पीच एपीआई का समर्थन नहीं करता है।",
         variant: "destructive",
       });
+      setHasPermission(false);
       return;
     }
 
-    const initAssistant = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach(track => track.stop());
-        setHasPermission(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+      setHasPermission(true);
 
-        const recognition = new SpeechRecognition() as CustomSpeechRecognition;
-        recognition.continuous = false;
-        recognition.interimResults = true;
+      const recognition = new SpeechRecognition() as CustomSpeechRecognition;
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      
+      recognition.onstart = () => {
+        setIsListening(true);
+        if (!isProcessingRef.current) {
+          setFeedback("सुन रहा हूँ...");
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        // Auto-restart if not processing. This handles cases where recognition stops on its own.
+        if (!isProcessingRef.current) {
+          startListening();
+        }
+      };
+
+      recognition.onerror = (event) => {
+        setIsListening(false);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          setHasPermission(false);
+          setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
+        } else if (event.error !== 'no-speech') {
+          console.error(`Speech Recognition Error: ${event.error}`);
+        }
+      };
+
+      recognition.onresult = async (event) => {
+        let finalTranscript = '';
+        let interimTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          } else {
+            interimTranscript += event.results[i][0].transcript;
+          }
+        }
+
+        setTranscript(transcript + interimTranscript);
         
-        recognition.onstart = () => {
-          setIsListening(true);
-          if (!isProcessingRef.current) {
-            setFeedback("सुन रहा हूँ...");
-          }
-        };
+        const command = finalTranscript.trim();
+        if (command && !isProcessingRef.current) {
+          stopListening();
+          setIsProcessing(true);
+          setFeedback("सोच रहा हूँ...");
+          setTranscript(command);
+          try {
+            const interpreted = await interpretVoiceCommand({ voiceCommand: command });
 
-        recognition.onend = () => {
-          setIsListening(false);
-          // Auto-restart if not processing. This handles cases where recognition stops on its own.
-          if (!isProcessingRef.current) {
-            startListening();
+            if (interpreted.intent === 'open_website' && interpreted.url) {
+              window.open(interpreted.url, '_blank');
+            }
+            
+            const result = await executePhoneAction({ voiceCommand: interpreted.action });
+            setFeedback(result.executionResult);
+            speak(result.executionResult, result.responseLanguage);
+          } catch (error) {
+            console.error("AI Action Error:", error);
+            const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
+            setFeedback(errorMessage);
+            speak(errorMessage, 'hi-IN');
+          } finally {
+            setIsProcessing(false);
+            setTranscript('');
+            startListening(); // Restart listening after processing
           }
-        };
+        }
+      };
+      
+      recognitionRef.current = recognition;
+      speak("नमस्ते! मैं चीकू हूँ। मैं आपकी सहायता के लिए तैयार हूँ।", 'hi-IN');
+      startListening();
 
-        recognition.onerror = (event) => {
-          setIsListening(false);
-          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+    } catch (error) {
+      console.error("Microphone permission error:", error);
+      setHasPermission(false);
+      setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
+      toast({
+        title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
+        description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
+        variant: "destructive",
+      });
+    }
+  };
+
+  useEffect(() => {
+    // This effect runs once on mount to check for permissions without prompting the user.
+    if (isBrowser && navigator.permissions) {
+      navigator.permissions.query({ name: 'microphone' as PermissionName }).then((permissionStatus) => {
+        if (permissionStatus.state === 'granted') {
+          initAssistant();
+        } else {
+          setHasPermission(false);
+        }
+        permissionStatus.onchange = () => {
+          if (permissionStatus.state === 'granted') {
+            initAssistant();
+          } else {
             setHasPermission(false);
-            setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
-          } else if (event.error !== 'no-speech') {
-            console.error(`Speech Recognition Error: ${event.error}`);
           }
         };
-
-        recognition.onresult = async (event) => {
-          let finalTranscript = '';
-          let interimTranscript = '';
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
-            if (event.results[i].isFinal) {
-              finalTranscript += event.results[i][0].transcript;
-            } else {
-              interimTranscript += event.results[i][0].transcript;
-            }
-          }
-
-          setTranscript(transcript + interimTranscript);
-          
-          const command = finalTranscript.trim();
-          if (command && !isProcessingRef.current) {
-            stopListening();
-            setIsProcessing(true);
-            setFeedback("सोच रहा हूँ...");
-            setTranscript(command);
-            try {
-              const interpreted = await interpretVoiceCommand({ voiceCommand: command });
-
-              if (interpreted.intent === 'open_website' && interpreted.url) {
-                window.open(interpreted.url, '_blank');
-              }
-              
-              const result = await executePhoneAction({ voiceCommand: interpreted.action });
-              setFeedback(result.executionResult);
-              speak(result.executionResult, result.responseLanguage);
-            } catch (error) {
-              console.error("AI Action Error:", error);
-              const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
-              setFeedback(errorMessage);
-              speak(errorMessage, 'hi-IN');
-            } finally {
-              setIsProcessing(false);
-              setTranscript('');
-              startListening(); // Restart listening after processing
-            }
-          }
-        };
-        
-        recognitionRef.current = recognition;
-        speak("नमस्ते! मैं चीकू हूँ। मैं आपकी सहायता के लिए तैयार हूँ।", 'hi-IN');
-        startListening();
-
-      } catch (error) {
-        console.error("Microphone permission denied:", error);
-        setHasPermission(false);
-        setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया। कृपया अपनी ब्राउज़र सेटिंग में इसे सक्षम करें।");
-        toast({
-          title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
-          description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
-          variant: "destructive",
-        });
-      }
-    };
-
-    initAssistant();
+      });
+    } else {
+      setHasPermission(false);
+    }
 
     return () => {
       if (recognitionRef.current) {
@@ -176,14 +196,37 @@ export default function IronAssistantPage() {
       }
       window.speechSynthesis.cancel();
     };
-  }, []); // Run only once
+  }, []);
 
   const getIndicatorIcon = () => {
-    if (!hasPermission) return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
+    if (hasPermission === false) return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
     if (isProcessing) return <LoaderCircle className="w-20 h-20 md:w-24 md:h-24 text-accent animate-spin" />;
     if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
     return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
+
+  if (hasPermission === null) {
+    return (
+       <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
+        <LoaderCircle className="w-24 h-24 text-accent animate-spin" />
+       </div>
+    )
+  }
+
+  if (hasPermission === false) {
+    return (
+      <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
+        <div className="text-center">
+            <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Chiku</h1>
+            <p className="text-lg text-foreground/80 mt-2 mb-8">सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन की अनुमति दें</p>
+            <Button onClick={initAssistant} size="lg">
+                <Mic className="mr-2 h-5 w-5" />
+                माइक्रोफ़ोन सक्षम करें
+            </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
