@@ -64,10 +64,12 @@ export default function IronAssistantPage() {
     utterance.lang = lang;
     utterance.rate = 1.0;
     utterance.onend = () => {
-      // Restart listening after the assistant finishes speaking
-      if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
-        startListening();
-      }
+      // Restart listening after a 5 second delay after the assistant finishes speaking
+      setTimeout(() => {
+        if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
+          startListening();
+        }
+      }, 5000);
     };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
@@ -122,7 +124,6 @@ export default function IronAssistantPage() {
       setShowCamera(false);
       cleanupMedia();
       speak("मैंने फोटो ले ली है।", 'hi-IN');
-      startListening();
     }
   };
 
@@ -148,7 +149,6 @@ export default function IronAssistantPage() {
         setShowVideoRecorder(false);
         cleanupMedia();
         speak("वीडियो रिकॉर्ड हो गया है।", 'hi-IN');
-        startListening();
       };
       speak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
       stopListening();
@@ -210,7 +210,7 @@ export default function IronAssistantPage() {
 
       recognition.onend = () => {
         setIsListening(false);
-        if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
+        if (!isProcessingRef.current && !showCamera && !showVideoRecorder && !window.speechSynthesis.speaking) {
           startListening();
         }
       };
@@ -280,16 +280,13 @@ export default function IronAssistantPage() {
           } finally {
             setIsProcessing(false);
             setTranscript('');
-            if (!showCamera && !showVideoRecorder) {
-              startListening();
-            }
+            // The 'speak' function's onend will handle restarting the listening
           }
         }
       };
       
       recognitionRef.current = recognition;
       speak("नमस्ते! मैं चीकू हूँ। मैं आपकी सहायता के लिए तैयार हूँ।", 'hi-IN');
-      startListening();
 
     } catch (error) {
       console.error("Microphone permission error:", error);
