@@ -76,6 +76,50 @@ export default function IronAssistantPage() {
     }
   };
   
+  const typeAndSpeak = (text: string, lang: string = 'hi-IN') => {
+    if (!isBrowser || !window.speechSynthesis) return;
+
+    // Add an empty message for the assistant that we will fill
+    const messageId = messages.length;
+    setMessages(prev => [...prev, { id: messageId, type: 'assistant', content: '', language: lang }]);
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang;
+    utterance.rate = 1.0;
+
+    let charIndex = 0;
+    const typeInterval = setInterval(() => {
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === messageId ? { ...msg, content: text.substring(0, charIndex + 1) } : msg
+        )
+      );
+      charIndex++;
+      if (charIndex > text.length) {
+        clearInterval(typeInterval);
+      }
+    }, 50); // Adjust typing speed here
+
+    utterance.onend = () => {
+      clearInterval(typeInterval);
+      // Ensure the full message is displayed
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === messageId ? { ...msg, content: text } : msg
+        )
+      );
+      // Restart listening after a 5 second delay after the assistant finishes speaking
+      setTimeout(() => {
+        if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
+          startListening();
+        }
+      }, 5000);
+    };
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  };
+  
   const speak = (text: string, lang: string = 'hi-IN') => {
     if (!isBrowser || !window.speechSynthesis) return;
     const utterance = new SpeechSynthesisUtterance(text);
@@ -117,15 +161,13 @@ export default function IronAssistantPage() {
         videoRef.current.srcObject = stream;
       }
       const confirmationText = "कैमरा खुल गया है।";
-      addMessage('assistant', confirmationText, 'hi-IN');
-      speak(confirmationText, 'hi-IN');
+      typeAndSpeak(confirmationText, 'hi-IN');
       stopListening();
     } catch (error) {
       console.error('Error accessing camera:', error);
       setCameraPermission(false);
       const errorText = "मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।";
-      addMessage('assistant', errorText, 'hi-IN');
-      speak(errorText, 'hi-IN');
+      typeAndSpeak(errorText, 'hi-IN');
       toast({
         variant: 'destructive',
         title: 'Camera Access Denied',
@@ -179,15 +221,13 @@ export default function IronAssistantPage() {
         cleanupMedia();
       };
       const readyText = "वीडियो रिकॉर्डर तैयार है।";
-      addMessage('assistant', readyText, 'hi-IN');
-      speak(readyText, 'hi-IN');
+      typeAndSpeak(readyText, 'hi-IN');
       stopListening();
     } catch (error) {
       console.error('Error accessing media devices:', error);
       setCameraPermission(false);
       const errorText = "मैं कैमरे या माइक्रोफ़ोन तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।";
-      addMessage('assistant', errorText, 'hi-IN');
-      speak(errorText, 'hi-IN');
+      typeAndSpeak(errorText, 'hi-IN');
       toast({
         variant: 'destructive',
         title: 'Media Access Denied',
@@ -202,8 +242,7 @@ export default function IronAssistantPage() {
       mediaRecorderRef.current.start();
       setIsRecording(true);
       const recordingText = "रिकॉर्डिंग शुरू।";
-      addMessage('assistant', recordingText, 'hi-IN');
-      speak(recordingText, 'hi-IN');
+      typeAndSpeak(recordingText, 'hi-IN');
     }
   };
 
@@ -302,26 +341,23 @@ export default function IronAssistantPage() {
             }
             
             const result = await executePhoneAction({ voiceCommand: interpreted.action });
-            addMessage('assistant', result.executionResult, result.responseLanguage);
-            speak(result.executionResult, result.responseLanguage);
+            typeAndSpeak(result.executionResult, result.responseLanguage);
 
           } catch (error) {
             console.error("AI Action Error:", error);
             const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
-            addMessage('assistant', errorMessage, 'hi-IN');
-            speak(errorMessage, 'hi-IN');
+            typeAndSpeak(errorMessage, 'hi-IN');
           } finally {
             setIsProcessing(false);
             setTranscript('');
-            // The 'speak' function's onend will handle restarting the listening
+            // The 'typeAndSpeak' function's onend will handle restarting the listening
           }
         }
       };
       
       recognitionRef.current = recognition;
       const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
-      addMessage('assistant', welcomeText, 'hi-IN');
-      speak(welcomeText, 'hi-IN');
+      typeAndSpeak(welcomeText, 'hi-IN');
 
     } catch (error) {
       console.error("Microphone permission error:", error);
