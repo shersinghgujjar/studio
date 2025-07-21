@@ -19,7 +19,7 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.')
 });
@@ -60,6 +60,10 @@ Here are some examples:
 - User command: "make an emergency call" -> intent: "emergency_call", action: "make an emergency call"
 - User command: "call emergency services" -> intent: "emergency_call", action: "call emergency services"
 - User command: "send a text to my wife" -> intent: "text", action: "send a text to my wife"
+- User command: "open camera" -> intent: "open_camera", action: "open camera"
+- User command: "take a photo" -> intent: "open_camera", action: "take a photo"
+- User command: "click a picture" -> intent: "open_camera", action: "click a picture"
+- User command: "कैमरा खोलो" -> intent: "open_camera", action: "कैमरा खोलो"
 
 Voice Command: {{{voiceCommand}}}
 

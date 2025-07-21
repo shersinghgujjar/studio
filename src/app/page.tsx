@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Check } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import Image from 'next/image';
 
 interface CustomSpeechRecognition extends SpeechRecognition {}
 
@@ -20,9 +21,13 @@ export default function IronAssistantPage() {
   const [transcript, setTranscript] = useState('');
   const [feedback, setFeedback] = useState("शुरू करने के लिए क्लिक करें");
   const [detailedAnswer, setDetailedAnswer] = useState('');
-  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [micPermission, setMicPermission] = useState<boolean | null>(null);
+  const [cameraPermission, setCameraPermission] = useState<boolean | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const isProcessingRef = useRef(isProcessing);
   isProcessingRef.current = isProcessing;
 
@@ -47,7 +52,7 @@ export default function IronAssistantPage() {
       }
     }
   };
-
+  
   const speak = (text: string, lang: string = 'hi-IN') => {
     if (!isBrowser || !window.speechSynthesis) return;
     const utterance = new SpeechSynthesisUtterance(text);
@@ -55,14 +60,54 @@ export default function IronAssistantPage() {
     utterance.rate = 1.0;
     utterance.onend = () => {
       // Restart listening after the assistant finishes speaking
-      if (!isProcessingRef.current) {
+      if (!isProcessingRef.current && !showCamera) {
         startListening();
       }
     };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   };
-  
+
+  const handleOpenCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setCameraPermission(true);
+      setShowCamera(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      speak("कैमरा खुल गया है।", 'hi-IN');
+      stopListening();
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setCameraPermission(false);
+      speak("मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description: 'Please enable camera permissions in your browser settings.',
+      });
+    }
+  };
+
+  const handleCapturePhoto = () => {
+    const video = videoRef.current;
+    if (video) {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUri = canvas.toDataURL('image/jpeg');
+      setCapturedImage(dataUri);
+      setShowCamera(false);
+      const stream = video.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+      speak("मैंने फोटो ले ली है।", 'hi-IN');
+      startListening();
+    }
+  };
+
   const initAssistant = async () => {
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
@@ -71,14 +116,14 @@ export default function IronAssistantPage() {
         description: "आपका ब्राउज़र वेब स्पीच एपीआई का समर्थन नहीं करता है।",
         variant: "destructive",
       });
-      setHasPermission(false);
+      setMicPermission(false);
       return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(track => track.stop());
-      setHasPermission(true);
+      setMicPermission(true);
 
       const recognition = new SpeechRecognition() as CustomSpeechRecognition;
       recognition.continuous = false;
@@ -93,8 +138,7 @@ export default function IronAssistantPage() {
 
       recognition.onend = () => {
         setIsListening(false);
-        // Auto-restart if not processing. This handles cases where recognition stops on its own.
-        if (!isProcessingRef.current) {
+        if (!isProcessingRef.current && !showCamera) {
           startListening();
         }
       };
@@ -102,7 +146,7 @@ export default function IronAssistantPage() {
       recognition.onerror = (event) => {
         setIsListening(false);
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setHasPermission(false);
+          setMicPermission(false);
           setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
         } else if (event.error !== 'no-speech') {
           console.error(`Speech Recognition Error: ${event.error}`);
@@ -133,10 +177,16 @@ export default function IronAssistantPage() {
 
             if (interpreted.intent === 'open_website' && interpreted.url) {
               window.open(interpreted.url, '_blank');
+            } else if (interpreted.intent === 'open_camera') {
+                handleOpenCamera();
+                setIsProcessing(false);
+                setTranscript('');
+                return;
             }
             
             const result = await executePhoneAction({ voiceCommand: interpreted.action });
             setDetailedAnswer(result.executionResult);
+            setCapturedImage(null); // Clear previous image
             speak(result.executionResult, result.responseLanguage);
 
           } catch (error) {
@@ -147,7 +197,9 @@ export default function IronAssistantPage() {
           } finally {
             setIsProcessing(false);
             setTranscript('');
-            startListening(); // Restart listening after processing
+            if (!showCamera) {
+              startListening();
+            }
           }
         }
       };
@@ -158,7 +210,7 @@ export default function IronAssistantPage() {
 
     } catch (error) {
       console.error("Microphone permission error:", error);
-      setHasPermission(false);
+      setMicPermission(false);
       setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
       toast({
         title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
@@ -169,24 +221,23 @@ export default function IronAssistantPage() {
   };
 
   useEffect(() => {
-    // This effect runs once on mount to check for permissions without prompting the user.
     if (isBrowser && navigator.permissions) {
       navigator.permissions.query({ name: 'microphone' as PermissionName }).then((permissionStatus) => {
         if (permissionStatus.state === 'granted') {
           initAssistant();
         } else {
-          setHasPermission(false);
+          setMicPermission(false);
         }
         permissionStatus.onchange = () => {
           if (permissionStatus.state === 'granted') {
             initAssistant();
           } else {
-            setHasPermission(false);
+            setMicPermission(false);
           }
         };
       });
     } else {
-      setHasPermission(false);
+      setMicPermission(false);
     }
 
     return () => {
@@ -198,17 +249,63 @@ export default function IronAssistantPage() {
         stopListening();
       }
       window.speechSynthesis.cancel();
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+      }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const getIndicatorIcon = () => {
-    if (hasPermission === false) return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
+    if (micPermission === false) return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
     if (isProcessing) return <LoaderCircle className="w-20 h-20 md:w-24 md:h-24 text-accent animate-spin" />;
     if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
     return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
 
-  if (hasPermission === null) {
+  const renderMainContent = () => {
+    if (showCamera) {
+      return (
+        <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+          <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
+            <CardContent className="p-2">
+              <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
+            </CardContent>
+          </Card>
+          <Button onClick={handleCapturePhoto} size="lg">
+            <Camera className="mr-2 h-5 w-5" />
+            फोटो खींचें
+          </Button>
+        </div>
+      );
+    }
+
+    if (capturedImage) {
+      return (
+        <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5 w-full max-w-2xl">
+          <CardContent className="p-4 md:p-6 text-left">
+              <p className="text-base md:text-lg text-card-foreground mb-4">मैंने फोटो ले ली है।</p>
+              <Image src={capturedImage} alt="Captured image" width={600} height={450} className="rounded-md" />
+          </CardContent>
+        </Card>
+      );
+    }
+    
+    if (detailedAnswer) {
+      return (
+        <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5 w-full max-w-2xl">
+          <CardContent className="p-4 md:p-6 text-left">
+            <p className="text-base md:text-lg text-card-foreground">{detailedAnswer}</p>
+          </CardContent>
+        </Card>
+      );
+    }
+    
+    return null;
+  }
+
+  if (micPermission === null) {
     return (
        <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
         <LoaderCircle className="w-24 h-24 text-accent animate-spin" />
@@ -216,7 +313,7 @@ export default function IronAssistantPage() {
     )
   }
 
-  if (hasPermission === false) {
+  if (micPermission === false) {
     return (
       <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
         <div className="text-center">
@@ -238,31 +335,30 @@ export default function IronAssistantPage() {
         <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : 'शुरू करने के लिए बोलें')}</p>
       </div>
 
-      <div className="relative flex items-center justify-center my-16">
-        <div
-          className={cn(
-            "relative flex items-center justify-center w-48 h-48 md:w-64 md:h-64 rounded-full transition-all duration-300 ease-in-out",
-            isListening ? "bg-accent/20" : "bg-primary/50",
-          )}
-        >
-          <div className={cn("absolute inset-0 rounded-full", isListening && "animate-pulse-glow")}></div>
-          <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
-          {getIndicatorIcon()}
+      {!showCamera && (
+        <div className="relative flex items-center justify-center my-16">
+          <div
+            className={cn(
+              "relative flex items-center justify-center w-48 h-48 md:w-64 md:h-64 rounded-full transition-all duration-300 ease-in-out",
+              isListening ? "bg-accent/20" : "bg-primary/50",
+            )}
+          >
+            <div className={cn("absolute inset-0 rounded-full", isListening && "animate-pulse-glow")}></div>
+            <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
+            {getIndicatorIcon()}
+          </div>
         </div>
-      </div>
+      )}
       
-      <div className="w-full max-w-2xl min-h-[6rem] text-center px-4">
-        <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words mb-8">
-          {transcript || <span className="text-foreground/50">...</span>}
-        </p>
-
-        {detailedAnswer && (
-          <Card className="bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50 slide-in-from-bottom-5">
-            <CardContent className="p-4 md:p-6 text-left">
-              <p className="text-base md:text-lg text-card-foreground">{detailedAnswer}</p>
-            </CardContent>
-          </Card>
+      <div className="w-full max-w-2xl min-h-[6rem] flex flex-col items-center text-center px-4 mt-8">
+        {!showCamera && (
+          <p className="text-2xl md:text-3xl font-light text-foreground/90 break-words mb-8">
+            {transcript || <span className="text-foreground/50">...</span>}
+          </p>
         )}
+        
+        {renderMainContent()}
+
       </div>
     </div>
   );
