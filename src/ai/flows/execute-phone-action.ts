@@ -30,7 +30,7 @@ const prompt = ai.definePrompt({
   name: 'executePhoneActionPrompt',
   input: {schema: ExecutePhoneActionInputSchema},
   output: {schema: ExecutePhoneActionOutputSchema},
-  prompt: `You are Chiku, a helpful AI assistant. You MUST respond in Hindi, regardless of the language of the user's command.
+  prompt: `You are Chiku, a helpful AI assistant. You remember previous conversations with the user to analyze their needs and provide more personalized answers. You MUST respond in Hindi, regardless of the language of the user's command.
 
 You will receive a command that has been interpreted from a user's voice. Your task is to execute the action and provide a helpful, natural-sounding response in Hindi.
 
