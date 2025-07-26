@@ -337,28 +337,28 @@ export default function IronAssistantPage() {
         handleSwitchCamera('environment');
       }
       else if (interpreted.intent === 'close_tab') {
-          const result = await executePhoneAction({ voiceCommand: interpreted.action });
+          const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
           typeAndSpeak(result.executionResult, result.responseLanguage);
           setTimeout(() => window.close(), 2000);
       }
       else if (interpreted.intent === 'open_website' && interpreted.url) {
         window.open(interpreted.url, '_blank');
-        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
         typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       } else if (interpreted.intent === 'open_youtube') {
         window.open('https://www.youtube.com', '_blank');
-        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
         typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       } else if (interpreted.intent === 'open_whatsapp') {
         window.open('https://web.whatsapp.com/', '_blank');
-        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
         typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       } else if (interpreted.intent === 'call' && interpreted.phoneNumber) {
         window.open(`tel:${interpreted.phoneNumber}`);
-        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
         typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       } else {
-        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
         typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       }
 
