@@ -432,7 +432,7 @@ export default function IronAssistantPage() {
             description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
             variant: "destructive",
         });
-      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted' && event.error !== 'network') {
         console.error(`Speech Recognition Error: ${event.error}`);
       }
     };
@@ -550,37 +550,31 @@ export default function IronAssistantPage() {
     setAttachedFile(null);
   }
 
-  const renderMainContent = () => {
-    if (showCamera) {
-      return (
-        <div className="w-full max-w-2xl flex flex-col items-center gap-4">
-          <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
-            <CardContent className="p-2 relative">
-              <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
-              {videoDevices.length > 1 && (
-                <Button onClick={() => handleSwitchCamera(currentCamera === 'user' ? 'environment' : 'user')} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
-                  <RefreshCw className="h-5 w-5" />
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-          {cameraPermission === false && (
-            <Alert variant="destructive">
-              <AlertTitle>Camera Access Denied</AlertTitle>
-              <AlertDescription>
-                Please enable camera permissions in your browser settings to take photos.
-              </AlertDescription>
-            </Alert>
+  const renderCameraView = () => (
+    <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+      <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
+        <CardContent className="p-2 relative">
+          <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
+          {videoDevices.length > 1 && (
+            <Button onClick={() => handleSwitchCamera(currentCamera === 'user' ? 'environment' : 'user')} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
+              <RefreshCw className="h-5 w-5" />
+            </Button>
           )}
-          <Button onClick={() => handleCapturePhoto()} size="lg" disabled={cameraPermission === false}>
-            <Camera className="mr-2 h-5 w-5" />
-            फोटो खींचें
-          </Button>
-        </div>
-      );
-    }
+        </CardContent>
+      </Card>
+      {cameraPermission === false && (
+        <Alert variant="destructive">
+          <AlertTitle>Camera Access Denied</AlertTitle>
+          <AlertDescription>
+            Please enable camera permissions in your browser settings to use this feature.
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
 
-    if (showVideoRecorder) {
+  const renderMainContent = () => {
+    if (showCamera || showVideoRecorder) {
       return (
         <div className="w-full max-w-2xl flex flex-col items-center gap-4">
           <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
@@ -597,10 +591,31 @@ export default function IronAssistantPage() {
             <Alert variant="destructive">
               <AlertTitle>Camera Access Denied</AlertTitle>
               <AlertDescription>
-                Please enable camera and microphone permissions to record videos.
+                Please enable camera permissions in your browser settings.
               </AlertDescription>
             </Alert>
           )}
+        </div>
+      );
+    }
+    return null;
+  }
+  
+  const renderBottomControls = () => {
+    if (showCamera) {
+      return (
+        <div className="flex justify-center w-full">
+          <Button onClick={() => handleCapturePhoto()} size="lg" disabled={cameraPermission === false}>
+            <Camera className="mr-2 h-5 w-5" />
+            फोटो खींचें
+          </Button>
+        </div>
+      );
+    }
+
+    if (showVideoRecorder) {
+       return (
+        <div className="flex justify-center w-full">
           <Button onClick={isRecording ? handleStopRecording : handleStartRecording} size="lg" variant={isRecording ? 'destructive' : 'default'} disabled={cameraPermission === false}>
             {isRecording ? <Square className="mr-2 h-5 w-5" /> : <Video className="mr-2 h-5 w-5" />}
             {isRecording ? 'रिकॉर्डिंग रोकें' : 'रिकॉर्डिंग शुरू करें'}
@@ -608,8 +623,40 @@ export default function IronAssistantPage() {
         </div>
       );
     }
-    
-    return null;
+
+    return (
+      <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          className="hidden"
+          accept="image/*,video/*"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isProcessing}
+          className="bg-card/80 backdrop-blur-sm border-accent/30 hover:bg-accent/20"
+        >
+          <Paperclip className="h-5 w-5" />
+          <span className="sr-only">Attach file</span>
+        </Button>
+        <Input 
+          value={textInput}
+          onChange={(e) => setTextInput(e.target.value)}
+          placeholder={transcript || (attachedFile ? "अब संलग्न मीडिया के बारे में पूछें..." : "Sher Singh से कुछ पूछें...")}
+          className="flex-1 bg-card/80 backdrop-blur-sm border-accent/30 focus-visible:ring-accent"
+          disabled={isProcessing}
+        />
+        <Button type="submit" size="icon" disabled={(!textInput && !attachedFile) || isProcessing}>
+          <Send className="h-4 w-4"/>
+          <span className="sr-only">Send</span>
+        </Button>
+      </form>
+    );
   }
 
   if (micPermission !== 'granted' && micPermission !== 'prompt') {
@@ -703,6 +750,7 @@ export default function IronAssistantPage() {
                           )}
                       </div>
                   ))}
+                  {renderMainContent()}
                   <div ref={messagesEndRef} />
               </div>
           </ScrollArea>
@@ -710,7 +758,7 @@ export default function IronAssistantPage() {
 
       <div className="absolute bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-sm">
         <div className="flex flex-col items-center">
-          {!showCamera && !showVideoRecorder && (
+          {(!showCamera && !showVideoRecorder) && (
             <div
               className={cn(
                 "relative flex items-center justify-center w-32 h-32 md:w-32 md:h-32 rounded-full transition-all duration-300 ease-in-out mb-4",
@@ -723,40 +771,8 @@ export default function IronAssistantPage() {
             </div>
           )}
           
-          <div className="w-full max-w-2xl flex flex-col items-center text-center px-4">
-             <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                className="hidden"
-                accept="image/*,video/*"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isProcessing}
-                className="bg-card/80 backdrop-blur-sm border-accent/30 hover:bg-accent/20"
-              >
-                <Paperclip className="h-5 w-5" />
-                <span className="sr-only">Attach file</span>
-              </Button>
-              <Input 
-                value={textInput}
-                onChange={(e) => setTextInput(e.target.value)}
-                placeholder={transcript || (attachedFile ? "अब संलग्न मीडिया के बारे में पूछें..." : "Sher Singh से कुछ पूछें...")}
-                className="flex-1 bg-card/80 backdrop-blur-sm border-accent/30 focus-visible:ring-accent"
-                disabled={isProcessing}
-              />
-              <Button type="submit" size="icon" disabled={(!textInput && !attachedFile) || isProcessing}>
-                <Send className="h-4 w-4"/>
-                <span className="sr-only">Send</span>
-              </Button>
-            </form>
-            
-            {renderMainContent()}
+          <div className="w-full max-w-2xl flex flex-col items-center text-center px-4 gap-4">
+             {renderBottomControls()}
           </div>
         </div>
       </div>
