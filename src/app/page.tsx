@@ -550,29 +550,6 @@ export default function IronAssistantPage() {
     setAttachedFile(null);
   }
 
-  const renderCameraView = () => (
-    <div className="w-full max-w-2xl flex flex-col items-center gap-4">
-      <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
-        <CardContent className="p-2 relative">
-          <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
-          {videoDevices.length > 1 && (
-            <Button onClick={() => handleSwitchCamera(currentCamera === 'user' ? 'environment' : 'user')} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
-              <RefreshCw className="h-5 w-5" />
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-      {cameraPermission === false && (
-        <Alert variant="destructive">
-          <AlertTitle>Camera Access Denied</AlertTitle>
-          <AlertDescription>
-            Please enable camera permissions in your browser settings to use this feature.
-          </AlertDescription>
-        </Alert>
-      )}
-    </div>
-  );
-
   const renderMainContent = () => {
     if (showCamera || showVideoRecorder) {
       return (
@@ -705,6 +682,8 @@ export default function IronAssistantPage() {
     )
   }
 
+  const showWelcomeEmoji = messages.length <= 1;
+
   return (
     <div className="flex flex-col items-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
       <div className="absolute top-8 text-center px-4">
@@ -725,6 +704,14 @@ export default function IronAssistantPage() {
       )}
 
       <div className="w-full flex-1 max-w-2xl flex flex-col justify-end pb-40 pt-28">
+        {showWelcomeEmoji && (
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-9xl animate-in fade-in-50 duration-500">
+              😊
+            </div>
+          </div>
+        )}
+        {!showWelcomeEmoji && (
           <ScrollArea className="flex-1 w-full">
               <div className="space-y-6 pr-4">
                   {messages.map((message) => (
@@ -754,6 +741,7 @@ export default function IronAssistantPage() {
                   <div ref={messagesEndRef} />
               </div>
           </ScrollArea>
+        )}
       </div>
 
       <div className="absolute bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-sm">
