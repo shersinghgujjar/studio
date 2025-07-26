@@ -41,7 +41,7 @@ You will receive a voice command from the user and interpret it to determine the
 
 If the user wants to analyze a photo or video, the intent should be 'analyze_media'.
 
-If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field.
+If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field. If a TLD like .com is missing, add it.
 
 If the intent is 'call', and a phone number is present, extract it into the 'phoneNumber' field.
 
@@ -51,7 +51,8 @@ Here are some examples:
 - User command: "इस फोटो में क्या है?" -> intent: "analyze_media", action: "इस फोटो में क्या है?"
 - User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com", url: "https://www.google.com"
 - User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com", url: "https://firebase.google.com"
-- User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com", url: "https://youtube.com"
+- User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com", url: "https://www.youtube.com"
+- User command: "open youtube" -> intent: "open_youtube", action: "open youtube"
 - User command: "open any website" -> intent: "search", action: "open any website"
 - User command: "Launch Chrome" -> intent: "open_app", action: "Launch Chrome"
 - User command: "abre Chrome" -> intent: "open_app", action: "abre Chrome"
@@ -86,6 +87,8 @@ Here are some examples:
 - User command: "वीडियो रिकॉर्ड करो" -> intent: "open_video_recorder", action: "वीडियो रिकॉर्ड करो"
 - User command: "close this tab" -> intent: "close_tab", action: "close this tab"
 - User command: "close the window" -> intent: "close_tab", action: "close the window"
+- User command: "close this" -> intent: "close_tab", action: "close this"
+- User command: "इस टैब को बंद करो" -> intent: "close_tab", action: "इस टैब को बंद करो"
 
 Voice Command: {{{voiceCommand}}}
 
