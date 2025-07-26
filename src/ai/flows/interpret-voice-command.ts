@@ -20,7 +20,7 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder", "analyze_media".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder", "analyze_media", "close_tab".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.')
 });
@@ -80,6 +80,8 @@ Here are some examples:
 - User command: "record a video" -> intent: "open_video_recorder", action: "record a video"
 - User command: "shoot a video" -> intent: "open_video_recorder", action: "shoot a video"
 - User command: "वीडियो रिकॉर्ड करो" -> intent: "open_video_recorder", action: "वीडियो रिकॉर्ड करो"
+- User command: "close this tab" -> intent: "close_tab", action: "close this tab"
+- User command: "close the window" -> intent: "close_tab", action: "close the window"
 
 Voice Command: {{{voiceCommand}}}
 

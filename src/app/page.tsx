@@ -22,6 +22,7 @@ interface Message {
   type: 'user' | 'assistant' | 'image' | 'video';
   content: string;
   language?: string;
+  imageUrl?: string;
 }
 
 interface CustomSpeechRecognition extends SpeechRecognition {}
@@ -59,8 +60,8 @@ export default function IronAssistantPage() {
     return `${Date.now()}-${Math.random()}`;
   }
 
-  const addMessage = (type: Message['type'], content: string, language?: string) => {
-    setMessages(prev => [...prev, { id: generateUniqueId(), type, content, language }]);
+  const addMessage = (type: Message['type'], content: string, language?: string, imageUrl?: string) => {
+    setMessages(prev => [...prev, { id: generateUniqueId(), type, content, language, imageUrl }]);
   };
   
   useEffect(() => {
@@ -87,11 +88,11 @@ export default function IronAssistantPage() {
     }
   };
   
-  const typeAndSpeak = (text: string, lang: string = 'hi-IN') => {
+  const typeAndSpeak = (text: string, lang: string = 'hi-IN', imageUrl?: string) => {
     if (!isBrowser || !window.speechSynthesis) return;
 
     const messageId = generateUniqueId();
-    setMessages(prev => [...prev, { id: messageId, type: 'assistant', content: '', language: lang }]);
+    setMessages(prev => [...prev, { id: messageId, type: 'assistant', content: '', language: lang, imageUrl }]);
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;
@@ -275,22 +276,27 @@ export default function IronAssistantPage() {
         setTranscript('');
         return;
       }
+      else if (interpreted.intent === 'close_tab') {
+          const result = await executePhoneAction({ voiceCommand: interpreted.action });
+          typeAndSpeak(result.executionResult, result.responseLanguage);
+          setTimeout(() => window.close(), 2000);
+      }
       else if (interpreted.intent === 'open_website' && interpreted.url) {
         window.open(interpreted.url, '_blank');
         const result = await executePhoneAction({ voiceCommand: interpreted.action });
-        typeAndSpeak(result.executionResult, result.responseLanguage);
+        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       } else if (interpreted.intent === 'open_youtube') {
         window.open('https://www.youtube.com', '_blank');
         const result = await executePhoneAction({ voiceCommand: interpreted.action });
-        typeAndSpeak(result.executionResult, result.responseLanguage);
+        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       } else if (interpreted.intent === 'open_whatsapp') {
         window.open('https://web.whatsapp.com/', '_blank');
         const result = await executePhoneAction({ voiceCommand: interpreted.action });
-        typeAndSpeak(result.executionResult, result.responseLanguage);
+        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       }
       else {
         const result = await executePhoneAction({ voiceCommand: interpreted.action });
-        typeAndSpeak(result.executionResult, result.responseLanguage);
+        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       }
 
     } catch (error) {
@@ -608,6 +614,7 @@ export default function IronAssistantPage() {
                               {message.type === 'image' && <Image src={message.content} alt="Captured image" width={300} height={225} className="rounded-md" />}
                               {message.type === 'video' && <video src={message.content} controls className="w-full rounded-md" />}
                               {message.type !== 'image' && message.type !== 'video' && <p className="text-base">{message.content}</p>}
+                               {message.imageUrl && <Image src={message.imageUrl} alt="Assistant generated image" width={300} height={225} className="rounded-md mt-2" />}
                           </div>
                            {message.type === 'user' && (
                               <Avatar className="h-10 w-10">
@@ -676,7 +683,3 @@ export default function IronAssistantPage() {
     </div>
   );
 }
-
-    
-
-    

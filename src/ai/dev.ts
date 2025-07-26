@@ -4,3 +4,4 @@ config();
 import '@/ai/flows/interpret-voice-command.ts';
 import '@/ai/flows/execute-phone-action.ts';
 import '@/ai/flows/analyze-media.ts';
+import '@/ai/flows/generate-image.ts';
