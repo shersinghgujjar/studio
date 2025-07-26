@@ -164,6 +164,7 @@ export default function IronAssistantPage() {
       setCameraPermission(true);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        await videoRef.current.play();
       }
       return stream;
     } catch (error) {
@@ -188,19 +189,34 @@ export default function IronAssistantPage() {
   };
 
   const handleCapturePhoto = () => {
-    const video = videoRef.current;
-    if (video) {
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUri = canvas.toDataURL('image/jpeg');
-      
-      addMessage('image', dataUri);
-      typeAndSpeak("मैंने फोटो ले ली है।", 'hi-IN');
-      
-      setShowCamera(false);
-      cleanupMedia();
+    return new Promise<void>((resolve) => {
+      const video = videoRef.current;
+      if (video && video.readyState >= 3) {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUri = canvas.toDataURL('image/jpeg');
+        
+        addMessage('image', dataUri);
+        typeAndSpeak("मैंने फोटो ले ली है।", 'hi-IN');
+        
+        setShowCamera(false);
+        cleanupMedia();
+        resolve();
+      } else {
+         setTimeout(() => resolve(handleCapturePhoto()), 100);
+      }
+    });
+  };
+
+  const handleTakePhotoCommand = async () => {
+    setShowCamera(true);
+    stopListening();
+    await getCameraDevices();
+    const stream = await getMediaStream(currentCamera === 'user' ? 'user' : 'environment');
+    if(stream) {
+      await handleCapturePhoto();
     }
   };
 
@@ -230,6 +246,15 @@ export default function IronAssistantPage() {
         typeAndSpeak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
     }
   };
+  
+  const handleStartRecordingCommand = async () => {
+    await handleOpenVideoRecorder();
+    setTimeout(() => {
+        if(mediaRecorderRef.current && mediaRecorderRef.current.state === 'inactive') {
+            handleStartRecording();
+        }
+    }, 1000);
+  }
 
   const handleStartRecording = () => {
     if (mediaRecorderRef.current) {
@@ -290,8 +315,15 @@ export default function IronAssistantPage() {
         setTranscript('');
         return;
       }
-      else if (interpreted.intent === 'open_video_recorder') {
+       else if (interpreted.intent === 'take_photo') {
+        await handleTakePhotoCommand();
+      } else if (interpreted.intent === 'open_video_recorder') {
         await handleOpenVideoRecorder();
+        setIsProcessing(false);
+        setTranscript('');
+        return;
+      } else if (interpreted.intent === 'start_video_recording') {
+        await handleStartRecordingCommand();
         setIsProcessing(false);
         setTranscript('');
         return;
@@ -328,7 +360,7 @@ export default function IronAssistantPage() {
       typeAndSpeak(errorMessage, 'hi-IN');
     } finally {
       const interpreted = await interpretVoiceCommand({ voiceCommand: command });
-      if (interpreted.intent !== 'open_camera' && interpreted.intent !== 'open_video_recorder') {
+      if (!['open_camera', 'open_video_recorder', 'start_video_recording', 'take_photo'].includes(interpreted.intent)) {
           setIsProcessing(false);
           setTranscript('');
       }
@@ -488,6 +520,13 @@ export default function IronAssistantPage() {
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  
+  useEffect(() => {
+    if (!showCamera && !showVideoRecorder) {
+        setIsProcessing(false);
+        setTranscript('');
+    }
+  }, [showCamera, showVideoRecorder]);
 
   const getIndicatorIcon = () => {
     if (micPermission === 'denied') return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
@@ -525,7 +564,7 @@ export default function IronAssistantPage() {
               </AlertDescription>
             </Alert>
           )}
-          <Button onClick={handleCapturePhoto} size="lg" disabled={cameraPermission === false}>
+          <Button onClick={() => handleCapturePhoto()} size="lg" disabled={cameraPermission === false}>
             <Camera className="mr-2 h-5 w-5" />
             फोटो खींचें
           </Button>

@@ -20,7 +20,7 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder", "analyze_media", "close_tab".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "open_video_recorder", "analyze_media", "close_tab".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.'),
   phoneNumber: z.string().optional().describe('If the intent is "call", this should be the phone number to dial. Example: "1234567890". Otherwise, this should be omitted.')
@@ -79,12 +79,15 @@ Here are some examples:
 - User command: "call emergency services" -> intent: "emergency_call", action: "call emergency services"
 - User command: "send a text to my wife" -> intent: "text", action: "send a text to my wife"
 - User command: "open camera" -> intent: "open_camera", action: "open camera"
-- User command: "take a photo" -> intent: "open_camera", action: "take a photo"
-- User command: "click a picture" -> intent: "open_camera", action: "click a picture"
 - User command: "कैमरा खोलो" -> intent: "open_camera", action: "कैमरा खोलो"
-- User command: "record a video" -> intent: "open_video_recorder", action: "record a video"
-- User command: "shoot a video" -> intent: "open_video_recorder", action: "shoot a video"
-- User command: "वीडियो रिकॉर्ड करो" -> intent: "open_video_recorder", action: "वीडियो रिकॉर्ड करो"
+- User command: "take a photo" -> intent: "take_photo", action: "take a photo"
+- User command: "click a picture" -> intent: "take_photo", action: "click a picture"
+- User command: "फोटो खींचो" -> intent: "take_photo", action: "फोटो खींचो"
+- User command: "record a video" -> intent: "start_video_recording", action: "record a video"
+- User command: "start recording" -> intent: "start_video_recording", action: "start recording"
+- User command: "shoot a video" -> intent: "start_video_recording", action: "shoot a video"
+- User command: "वीडियो रिकॉर्ड करो" -> intent: "start_video_recording", action: "वीडियो रिकॉर्ड करो"
+- User command: "open video recorder" -> intent: "open_video_recorder", action: "open video recorder"
 - User command: "close this tab" -> intent: "close_tab", action: "close this tab"
 - User command: "close the window" -> intent: "close_tab", action: "close the window"
 - User command: "close this" -> intent: "close_tab", action: "close this"
