@@ -35,7 +35,7 @@ export default function IronAssistantPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [feedback, setFeedback] = useState("शुरू करने के लिए क्लिक करें");
-  const [micPermission, setMicPermission] = useState<PermissionState | 'not-supported' | null>(null);
+  const [micPermission, setMicPermission] = useState<PermissionState | 'not-supported' | 'prompt' | null>(null);
   const [cameraPermission, setCameraPermission] = useState<boolean | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const [showVideoRecorder, setShowVideoRecorder] = useState(false);
@@ -749,8 +749,8 @@ export default function IronAssistantPage() {
           {(!showCamera && !showVideoRecorder) && (
             <div
               className={cn(
-                "relative flex items-center justify-center w-32 h-32 md:w-32 md:h-32 rounded-full transition-all duration-300 ease-in-out mb-4",
-                isListening || isRecording ? "bg-accent/20" : "bg-primary/50",
+                "relative flex items-center justify-center w-36 h-36 rounded-full transition-all duration-300 ease-in-out mb-4 bg-card/50 border-4 border-accent/30",
+                isListening || isRecording ? "bg-accent/20" : "bg-primary/10",
               )}
             >
               <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
