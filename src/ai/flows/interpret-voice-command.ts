@@ -20,7 +20,7 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "open_video_recorder", "analyze_media", "close_tab".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "stop_video_recording", "open_video_recorder", "analyze_media", "close_tab", "switch_camera_front", "switch_camera_back".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.'),
   phoneNumber: z.string().optional().describe('If the intent is "call", this should be the phone number to dial. Example: "1234567890". Otherwise, this should be omitted.')
@@ -87,11 +87,16 @@ Here are some examples:
 - User command: "start recording" -> intent: "start_video_recording", action: "start recording"
 - User command: "shoot a video" -> intent: "start_video_recording", action: "shoot a video"
 - User command: "वीडियो रिकॉर्ड करो" -> intent: "start_video_recording", action: "वीडियो रिकॉर्ड करो"
+- User command: "stop recording" -> intent: "stop_video_recording", action: "stop recording"
 - User command: "open video recorder" -> intent: "open_video_recorder", action: "open video recorder"
 - User command: "close this tab" -> intent: "close_tab", action: "close this tab"
 - User command: "close the window" -> intent: "close_tab", action: "close the window"
 - User command: "close this" -> intent: "close_tab", action: "close this"
 - User command: "इस टैब को बंद करो" -> intent: "close_tab", action: "इस टैब को बंद करो"
+- User command: "switch to front camera" -> intent: "switch_camera_front", action: "switch to front camera"
+- User command: "use front camera" -> intent: "switch_camera_front", action: "use front camera"
+- User command: "switch to back camera" -> intent: "switch_camera_back", action: "switch to back camera"
+- User command: "use back camera" -> intent: "switch_camera_back", action: "use back camera"
 
 Voice Command: {{{voiceCommand}}}
 

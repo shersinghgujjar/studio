@@ -272,9 +272,10 @@ export default function IronAssistantPage() {
     }
   };
   
-  const handleSwitchCamera = () => {
-    const newCamera = currentCamera === 'user' ? 'environment' : 'user';
+  const handleSwitchCamera = (facingMode: 'user' | 'environment') => {
+    const newCamera = facingMode;
     setCurrentCamera(newCamera);
+    typeAndSpeak(newCamera === 'user' ? "फ्रंट कैमरे पर स्विच कर रहा हूँ।" : "बैक कैमरे पर स्विच कर रहा हूँ।", 'hi-IN');
     if(showCamera) {
         getMediaStream(newCamera);
     }
@@ -327,6 +328,13 @@ export default function IronAssistantPage() {
         setIsProcessing(false);
         setTranscript('');
         return;
+      } else if (interpreted.intent === 'stop_video_recording') {
+        handleStopRecording();
+        typeAndSpeak("रिकॉर्डिंग रोक दी गई है।", 'hi-IN');
+      } else if (interpreted.intent === 'switch_camera_front') {
+        handleSwitchCamera('user');
+      } else if (interpreted.intent === 'switch_camera_back') {
+        handleSwitchCamera('environment');
       }
       else if (interpreted.intent === 'close_tab') {
           const result = await executePhoneAction({ voiceCommand: interpreted.action });
@@ -550,7 +558,7 @@ export default function IronAssistantPage() {
             <CardContent className="p-2 relative">
               <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
               {videoDevices.length > 1 && (
-                <Button onClick={handleSwitchCamera} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
+                <Button onClick={() => handleSwitchCamera(currentCamera === 'user' ? 'environment' : 'user')} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
                   <RefreshCw className="h-5 w-5" />
                 </Button>
               )}
@@ -579,7 +587,7 @@ export default function IronAssistantPage() {
             <CardContent className="p-2 relative">
               <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
                 {videoDevices.length > 1 && (
-                    <Button onClick={handleSwitchCamera} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
+                    <Button onClick={() => handleSwitchCamera(currentCamera === 'user' ? 'environment' : 'user')} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
                     <RefreshCw className="h-5 w-5" />
                     </Button>
                 )}
