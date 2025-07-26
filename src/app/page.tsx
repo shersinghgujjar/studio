@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip, RefreshCw } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { analyzeMedia, AnalyzeMediaInput } from '@/ai/flows/analyze-media';
@@ -43,6 +43,8 @@ export default function IronAssistantPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [textInput, setTextInput] = useState('');
   const [attachedFile, setAttachedFile] = useState<{dataUri: string, type: 'image' | 'video'} | null>(null);
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [currentCamera, setCurrentCamera] = useState<string>('user');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -143,19 +145,29 @@ export default function IronAssistantPage() {
     recordedChunksRef.current = [];
   }
 
-  const handleOpenCamera = async () => {
-    cleanupMedia();
-    setShowCamera(true);
-    stopListening();
+  const getCameraDevices = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices.filter(device => device.kind === 'videoinput');
+      setVideoDevices(videoInputs);
+    } catch (error) {
+      console.error("Could not enumerate devices:", error);
+    }
+  };
+
+  const getMediaStream = async (facingMode: 'user' | 'environment') => {
+    cleanupMedia();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: facingMode } 
+      });
       setCameraPermission(true);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
-      typeAndSpeak("कैमरा खुल गया है।", 'hi-IN');
+      return stream;
     } catch (error) {
-      console.error('Error accessing camera:', error);
+      console.error(`Error accessing camera with facingMode ${facingMode}:`, error);
       setCameraPermission(false);
       typeAndSpeak("मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
       toast({
@@ -163,7 +175,16 @@ export default function IronAssistantPage() {
         title: 'Camera Access Denied',
         description: 'Please enable camera permissions in your browser settings.',
       });
+      return null;
     }
+  };
+
+  const handleOpenCamera = async () => {
+    setShowCamera(true);
+    stopListening();
+    await getCameraDevices();
+    await getMediaStream(currentCamera === 'user' ? 'user' : 'environment');
+    typeAndSpeak("कैमरा खुल गया है।", 'hi-IN');
   };
 
   const handleCapturePhoto = () => {
@@ -184,41 +205,29 @@ export default function IronAssistantPage() {
   };
 
   const handleOpenVideoRecorder = async () => {
-    cleanupMedia();
     setShowVideoRecorder(true);
     stopListening();
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      setCameraPermission(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-      mediaRecorderRef.current = new MediaRecorder(stream);
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          recordedChunksRef.current.push(event.data);
-        }
-      };
-      mediaRecorderRef.current.onstop = () => {
-        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        
-        addMessage('video', url);
-        typeAndSpeak("वीडियो रिकॉर्ड हो गया है।", 'hi-IN');
+    await getCameraDevices();
+    const stream = await getMediaStream(currentCamera === 'user' ? 'user' : 'environment');
 
-        setShowVideoRecorder(false);
-        cleanupMedia();
-      };
-      typeAndSpeak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
-    } catch (error) {
-      console.error('Error accessing media devices:', error);
-      setCameraPermission(false);
-      typeAndSpeak("मैं कैमरे या माइक्रोफ़ोन तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
-      toast({
-        variant: 'destructive',
-        title: 'Media Access Denied',
-        description: 'Please enable camera and microphone permissions.',
-      });
+    if (stream) {
+        mediaRecorderRef.current = new MediaRecorder(stream);
+        mediaRecorderRef.current.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+            recordedChunksRef.current.push(event.data);
+            }
+        };
+        mediaRecorderRef.current.onstop = () => {
+            const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            
+            addMessage('video', url);
+            typeAndSpeak("वीडियो रिकॉर्ड हो गया है।", 'hi-IN');
+
+            setShowVideoRecorder(false);
+            cleanupMedia();
+        };
+        typeAndSpeak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
     }
   };
 
@@ -235,6 +244,17 @@ export default function IronAssistantPage() {
     if (mediaRecorderRef.current) {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
+    }
+  };
+  
+  const handleSwitchCamera = () => {
+    const newCamera = currentCamera === 'user' ? 'environment' : 'user';
+    setCurrentCamera(newCamera);
+    if(showCamera) {
+        getMediaStream(newCamera);
+    }
+    if (showVideoRecorder) {
+        handleOpenVideoRecorder();
     }
   };
 
@@ -293,8 +313,11 @@ export default function IronAssistantPage() {
         window.open('https://web.whatsapp.com/', '_blank');
         const result = await executePhoneAction({ voiceCommand: interpreted.action });
         typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
-      }
-      else {
+      } else if (interpreted.intent === 'call' && interpreted.phoneNumber) {
+        window.open(`tel:${interpreted.phoneNumber}`);
+        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
+      } else {
         const result = await executePhoneAction({ voiceCommand: interpreted.action });
         typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
       }
@@ -485,8 +508,13 @@ export default function IronAssistantPage() {
       return (
         <div className="w-full max-w-2xl flex flex-col items-center gap-4">
           <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
-            <CardContent className="p-2">
+            <CardContent className="p-2 relative">
               <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
+              {videoDevices.length > 1 && (
+                <Button onClick={handleSwitchCamera} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
+                  <RefreshCw className="h-5 w-5" />
+                </Button>
+              )}
             </CardContent>
           </Card>
           {cameraPermission === false && (
@@ -509,8 +537,13 @@ export default function IronAssistantPage() {
       return (
         <div className="w-full max-w-2xl flex flex-col items-center gap-4">
           <Card className="w-full bg-card/80 backdrop-blur-sm border-accent/30 shadow-lg animate-in fade-in-50">
-            <CardContent className="p-2">
+            <CardContent className="p-2 relative">
               <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
+                {videoDevices.length > 1 && (
+                    <Button onClick={handleSwitchCamera} size="icon" variant="outline" className="absolute bottom-4 right-4 bg-black/50 hover:bg-black/70 border-none text-white">
+                    <RefreshCw className="h-5 w-5" />
+                    </Button>
+                )}
             </CardContent>
           </Card>
           {cameraPermission === false && (

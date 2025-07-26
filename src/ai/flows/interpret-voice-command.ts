@@ -22,7 +22,8 @@ export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInp
 const InterpretVoiceCommandOutputSchema = z.object({
   intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder", "analyze_media", "close_tab".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
-  url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.')
+  url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.'),
+  phoneNumber: z.string().optional().describe('If the intent is "call", this should be the phone number to dial. Example: "1234567890". Otherwise, this should be omitted.')
 });
 export type InterpretVoiceCommandOutput = z.infer<typeof InterpretVoiceCommandOutputSchema>;
 
@@ -41,6 +42,8 @@ You will receive a voice command from the user and interpret it to determine the
 If the user wants to analyze a photo or video, the intent should be 'analyze_media'.
 
 If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field.
+
+If the intent is 'call', and a phone number is present, extract it into the 'phoneNumber' field.
 
 Here are some examples:
 - User command: "what is in this picture?" -> intent: "analyze_media", action: "what is in this picture?"
@@ -65,6 +68,7 @@ Here are some examples:
 - User command: "भारत की राजधानी क्या है?" -> intent: "search", action: "भारत की राजधानी क्या है?"
 - User command: "Tell me a fun fact" -> intent: "search", action: "Tell me a fun fact"
 - User command: "call mom" -> intent: "call", action: "call mom"
+- User command: "call 9876543210" -> intent: "call", action: "call 9876543210", phoneNumber: "9876543210"
 - User command: "llama a mamá" -> intent: "call", action: "llama a mamá"
 - User command: "send a WhatsApp to Dad" -> intent: "whatsapp_message", action: "send a WhatsApp to Dad"
 - User command: "Papa ko WhatsApp bhejo" -> intent: "whatsapp_message", action: "Papa ko WhatsApp bhejo"
