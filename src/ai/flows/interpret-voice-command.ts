@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -19,7 +20,7 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "open_video_recorder", "analyze_media".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.')
 });
@@ -37,9 +38,14 @@ const prompt = ai.definePrompt({
 
 You will receive a voice command from the user and interpret it to determine their intent and the action to be performed. The 'action' should be the user's original command to preserve their language.
 
+If the user wants to analyze a photo or video, the intent should be 'analyze_media'.
+
 If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field.
 
 Here are some examples:
+- User command: "what is in this picture?" -> intent: "analyze_media", action: "what is in this picture?"
+- User command: "summarize this video" -> intent: "analyze_media", action: "summarize this video"
+- User command: "इस फोटो में क्या है?" -> intent: "analyze_media", action: "इस फोटो में क्या है?"
 - User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com", url: "https://www.google.com"
 - User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com", url: "https://firebase.google.com"
 - User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com", url: "https://youtube.com"

@@ -2,9 +2,10 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
+import { analyzeMedia, AnalyzeMediaInput } from '@/ai/flows/analyze-media';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ export default function IronAssistantPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [textInput, setTextInput] = useState('');
+  const [attachedFile, setAttachedFile] = useState<{dataUri: string, type: 'image' | 'video'} | null>(null);
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -48,6 +50,7 @@ export default function IronAssistantPage() {
   const isProcessingRef = useRef(isProcessing);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isInitializedRef = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   isProcessingRef.current = isProcessing;
 
   const { toast } = useToast();
@@ -241,35 +244,54 @@ export default function IronAssistantPage() {
     setIsProcessing(true);
     setFeedback("सोच रहा हूँ...");
     setTranscript(command);
+
+    if (attachedFile) {
+      addMessage(attachedFile.type, attachedFile.dataUri);
+    }
     addMessage('user', command);
+    
+    const fileToAnalyze = attachedFile;
+    setAttachedFile(null);
 
     try {
       const interpreted = await interpretVoiceCommand({ voiceCommand: command });
 
-      if (interpreted.intent === 'open_camera') {
+      if (fileToAnalyze) {
+        const analyzeInput: AnalyzeMediaInput = {
+          question: command,
+          media: fileToAnalyze.dataUri
+        };
+        const result = await analyzeMedia(analyzeInput);
+        typeAndSpeak(result.analysis, 'hi-IN');
+      } else if (interpreted.intent === 'open_camera') {
         await handleOpenCamera();
         setIsProcessing(false);
         setTranscript('');
         return;
       }
-      
-      if (interpreted.intent === 'open_video_recorder') {
+      else if (interpreted.intent === 'open_video_recorder') {
         await handleOpenVideoRecorder();
         setIsProcessing(false);
         setTranscript('');
         return;
       }
-
-      if (interpreted.intent === 'open_website' && interpreted.url) {
+      else if (interpreted.intent === 'open_website' && interpreted.url) {
         window.open(interpreted.url, '_blank');
+        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        typeAndSpeak(result.executionResult, result.responseLanguage);
       } else if (interpreted.intent === 'open_youtube') {
         window.open('https://www.youtube.com', '_blank');
+        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        typeAndSpeak(result.executionResult, result.responseLanguage);
       } else if (interpreted.intent === 'open_whatsapp') {
         window.open('https://web.whatsapp.com/', '_blank');
+        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        typeAndSpeak(result.executionResult, result.responseLanguage);
       }
-      
-      const result = await executePhoneAction({ voiceCommand: interpreted.action });
-      typeAndSpeak(result.executionResult, result.responseLanguage);
+      else {
+        const result = await executePhoneAction({ voiceCommand: interpreted.action });
+        typeAndSpeak(result.executionResult, result.responseLanguage);
+      }
 
     } catch (error) {
       console.error("AI Action Error:", error);
@@ -281,6 +303,21 @@ export default function IronAssistantPage() {
           setIsProcessing(false);
           setTranscript('');
       }
+    }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUri = e.target?.result as string;
+        const type = file.type.startsWith('image/') ? 'image' : 'video';
+        setAttachedFile({ dataUri, type });
+        addMessage(type, dataUri);
+        typeAndSpeak(type === 'image' ? "फोटो संलग्न है। अब आप अपना प्रश्न पूछ सकते हैं।" : "वीडियो संलग्न है। अब आप अपना प्रश्न पूछ सकते हैं।", 'hi-IN');
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -350,6 +387,7 @@ export default function IronAssistantPage() {
 
   const initAssistant = async (fromUserInteraction: boolean = false) => {
     if (isInitializedRef.current && !fromUserInteraction) return;
+    isInitializedRef.current = true;
     
     if (!SpeechRecognition) {
       setFeedback("ब्राउज़र समर्थित नहीं है।");
@@ -362,15 +400,10 @@ export default function IronAssistantPage() {
       stream.getTracks().forEach(track => track.stop());
       setMicPermission('granted');
 
-      if (!isInitializedRef.current) {
-        setupSpeechRecognition();
-        const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
-        setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
-        typeAndSpeak(welcomeText, 'hi-IN');
-        isInitializedRef.current = true;
-      } else {
-        startListening();
-      }
+      setupSpeechRecognition();
+      const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+      setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
+      typeAndSpeak(welcomeText, 'hi-IN');
 
     } catch (error) {
       console.error("Microphone permission error:", error);
@@ -383,12 +416,14 @@ export default function IronAssistantPage() {
 
   useEffect(() => {
     const checkPermissionsAndInit = async () => {
-      if (!isBrowser) return;
+      if (!isBrowser || isInitializedRef.current) return;
       if (!SpeechRecognition) {
           setMicPermission('not-supported');
           return;
       }
       if (!navigator.permissions) {
+        // Fallback for browsers that don't support Permissions API
+        // We will prompt on first user interaction
         setMicPermission('prompt');
         return;
       }
@@ -434,9 +469,9 @@ export default function IronAssistantPage() {
   };
   
   const handleClearMessages = () => {
-    if (messages.length > 0) {
-      setMessages(messages.slice(0, 1));
-    }
+    const initialMessage = messages.find(m => m.content.includes("नमस्ते बॉस"));
+    setMessages(initialMessage ? [initialMessage] : []);
+    setAttachedFile(null);
   }
 
   const renderMainContent = () => {
@@ -491,7 +526,7 @@ export default function IronAssistantPage() {
     return null;
   }
 
-  if (micPermission !== 'granted') {
+  if (micPermission !== 'granted' && micPermission !== 'prompt') {
     return (
        <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
         <div className="text-center max-w-lg">
@@ -517,8 +552,18 @@ export default function IronAssistantPage() {
                 </AlertDescription>
               </Alert>
             )}
-
-            <Button onClick={() => initAssistant(true)} size="lg" disabled={micPermission === 'denied' || micPermission === 'not-supported'}>
+        </div>
+       </div>
+    )
+  }
+  
+  if (micPermission === 'prompt' && !isInitializedRef.current) {
+    return (
+        <div className="flex flex-col items-center justify-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
+        <div className="text-center max-w-lg">
+            <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
+            <p className="text-lg text-foreground/80 mt-4 mb-8">सहायक का उपयोग करने के लिए माइक्रोफ़ोन सक्षम करें।</p>
+            <Button onClick={() => initAssistant(true)} size="lg">
                 <Mic className="mr-2 h-5 w-5" />
                 माइक्रोफ़ोन सक्षम करें
             </Button>
@@ -592,15 +637,33 @@ export default function IronAssistantPage() {
           )}
           
           <div className="w-full max-w-2xl flex flex-col items-center text-center px-4">
-            <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
+             <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                className="hidden"
+                accept="image/*,video/*"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isProcessing}
+                className="bg-card/80 backdrop-blur-sm border-accent/30 hover:bg-accent/20"
+              >
+                <Paperclip className="h-5 w-5" />
+                <span className="sr-only">Attach file</span>
+              </Button>
               <Input 
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder={transcript || "Sher Singh से कुछ पूछें..."}
+                placeholder={transcript || (attachedFile ? "अब संलग्न मीडिया के बारे में पूछें..." : "Sher Singh से कुछ पूछें...")}
                 className="flex-1 bg-card/80 backdrop-blur-sm border-accent/30 focus-visible:ring-accent"
                 disabled={isProcessing}
               />
-              <Button type="submit" size="icon" disabled={!textInput || isProcessing}>
+              <Button type="submit" size="icon" disabled={(!textInput && !attachedFile) || isProcessing}>
                 <Send className="h-4 w-4"/>
                 <span className="sr-only">Send</span>
               </Button>
