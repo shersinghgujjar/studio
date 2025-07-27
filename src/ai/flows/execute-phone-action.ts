@@ -109,6 +109,7 @@ const executePhoneActionFlow = ai.defineFlow(
         imageUrl = imageResult.imageUrl;
       } catch (e) {
         console.error("Image generation failed", e);
+        // Continue without an image if generation fails
       }
     }
     
