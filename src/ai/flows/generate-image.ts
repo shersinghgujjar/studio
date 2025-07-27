@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -34,7 +35,7 @@ const generateImageFlow = ai.defineFlow(
     async (input) => {
         const { media } = await ai.generate({
             model: 'googleai/gemini-2.0-flash-preview-image-generation',
-            prompt: `A beautiful, high-quality photograph of: ${input.prompt}`,
+            prompt: `A high-resolution, clear, and beautiful photograph of: ${input.prompt}`,
             config: {
                 responseModalities: ['TEXT', 'IMAGE'],
             },
