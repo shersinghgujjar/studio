@@ -23,6 +23,8 @@ interface Message {
   content: string;
   language?: string;
   imageUrl?: string;
+  videoUrl?: string;
+  isLoadingVideo?: boolean;
 }
 
 interface CustomSpeechRecognition extends SpeechRecognition {}
@@ -62,8 +64,8 @@ export default function IronAssistantPage() {
     return `${Date.now()}-${Math.random()}`;
   }
 
-  const addMessage = (type: Message['type'], content: string, language?: string, imageUrl?: string) => {
-    setMessages(prev => [...prev, { id: generateUniqueId(), type, content, language, imageUrl }]);
+  const addMessage = (type: Message['type'], content: string, language?: string, imageUrl?: string, videoUrl?: string, isLoadingVideo?: boolean) => {
+    setMessages(prev => [...prev, { id: generateUniqueId(), type, content, language, imageUrl, videoUrl, isLoadingVideo }]);
   };
   
   useEffect(() => {
@@ -90,11 +92,19 @@ export default function IronAssistantPage() {
     }
   };
   
-  const typeAndSpeak = (text: string, lang: string = 'hi-IN', imageUrl?: string) => {
+  const typeAndSpeak = (text: string, lang: string = 'hi-IN', options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}) => {
     if (!isBrowser || !window.speechSynthesis) return;
 
     const messageId = generateUniqueId();
-    setMessages(prev => [...prev, { id: messageId, type: 'assistant', content: '', language: lang, imageUrl }]);
+    setMessages(prev => [...prev, { 
+      id: messageId, 
+      type: 'assistant', 
+      content: '', 
+      language: lang, 
+      imageUrl: options.imageUrl, 
+      videoUrl: options.videoUrl, 
+      isLoadingVideo: options.isLoadingVideo 
+    }]);
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;
@@ -129,6 +139,7 @@ export default function IronAssistantPage() {
 
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
+    return messageId;
   };
   
   const cleanupMedia = () => {
@@ -302,6 +313,7 @@ export default function IronAssistantPage() {
 
     try {
       const interpreted = await interpretVoiceCommand({ voiceCommand: command });
+      let messageIdToUpdate: string | undefined;
 
       if (fileToAnalyze) {
         const analyzeInput: AnalyzeMediaInput = {
@@ -310,6 +322,18 @@ export default function IronAssistantPage() {
         };
         const result = await analyzeMedia(analyzeInput);
         typeAndSpeak(result.analysis, 'hi-IN');
+      } else if (interpreted.intent === 'create_study_video') {
+          messageIdToUpdate = typeAndSpeak("ठीक है, मैं आपके लिए एक वीडियो बना रहा हूँ। इसमें कुछ समय लग सकता है...", 'hi-IN', { isLoadingVideo: true });
+          const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+          setMessages(prev => prev.map(msg => 
+              msg.id === messageIdToUpdate 
+              ? { ...msg, videoUrl: result.videoUrl, isLoadingVideo: false, content: "यह रहा आपका वीडियो:" } 
+              : msg
+          ));
+          if (!result.videoUrl) {
+            typeAndSpeak("क्षमा करें, वीडियो बनाने में कोई समस्या हुई।", 'hi-IN');
+          }
+
       } else if (interpreted.intent === 'open_camera') {
         await handleOpenCamera();
         setIsProcessing(false);
@@ -344,22 +368,22 @@ export default function IronAssistantPage() {
       else if (interpreted.intent === 'open_website' && interpreted.url) {
         window.open(interpreted.url, '_blank');
         const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
-        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
+        typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else if (interpreted.intent === 'open_youtube') {
         window.open('https://www.youtube.com', '_blank');
         const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
-        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
+        typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else if (interpreted.intent === 'open_whatsapp') {
         window.open('https://web.whatsapp.com/', '_blank');
         const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
-        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
+        typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else if (interpreted.intent === 'call' && interpreted.phoneNumber) {
         window.open(`tel:${interpreted.phoneNumber}`);
         const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
-        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
+        typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else {
         const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
-        typeAndSpeak(result.executionResult, result.responseLanguage, result.imageUrl);
+        typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl, videoUrl: result.videoUrl });
       }
 
     } catch (error) {
@@ -726,9 +750,16 @@ export default function IronAssistantPage() {
                               message.type === 'user' ? "bg-primary text-primary-foreground" : "bg-card/80 backdrop-blur-sm border border-accent/30"
                           )}>
                               {message.type === 'image' && <Image src={message.content} alt="Captured image" width={300} height={225} className="rounded-md" />}
-                              {message.type === 'video' && <video src={message.content} controls className="w-full rounded-md" />}
+                              {message.type === 'video' && message.content && <video src={message.content} controls className="w-full rounded-md" />}
                               {message.type !== 'image' && message.type !== 'video' && <p className="text-base">{message.content}</p>}
                                {message.imageUrl && <Image src={message.imageUrl} alt="Assistant generated image" width={300} height={225} className="rounded-md mt-2" />}
+                               {message.videoUrl && <video src={message.videoUrl} controls className="w-full rounded-md mt-2" />}
+                               {message.isLoadingVideo && (
+                                <div className="flex items-center gap-2 mt-2">
+                                  <LoaderCircle className="w-5 h-5 animate-spin" />
+                                  <p>Generating video...</p>
+                                </div>
+                               )}
                           </div>
                            {message.type === 'user' && (
                               <Avatar className="h-10 w-10">
