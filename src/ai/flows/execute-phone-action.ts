@@ -52,7 +52,7 @@ You will receive a command that has been interpreted from a user's voice and the
 
 If the intent is 'create_art', you must generate a detailed explanation of the artwork in the 'executionResult' field (minimum 100 words in Hindi). The 'imageQuery' must be a detailed English prompt for an image generation model based on the user's command.
 
-If the intent is 'create_study_video', you must provide a 'videoQuery' in English for the video generation model. The 'executionResult' should be a brief confirmation in Hindi that the video is being created.
+If the intent is 'create_study_video', you must create a detailed, descriptive English prompt for a video generation model in the 'videoQuery' field. This prompt should ask for an educational animation with clear explanations, diagrams, and labels suitable for a student. The 'executionResult' should be a brief confirmation in Hindi that the video is being created.
 
 If the intent is 'generate_document_answer', you must format the 'executionResult' as a document with a clear title and bullet points. The 'imageQuery' should be a prompt to generate a photo of an A4 paper on a desk, containing the text of your answer.
 
@@ -71,7 +71,7 @@ Here are examples of how to respond to different actions:
 - Action (English): "send a text to Jane saying I'm running late" -> Your response: { "executionResult": "मैंने जेन को टेक्स्ट भेज दिया है।", "responseLanguage": "hi-IN" }
 - Action (English): "What is the capital of Japan?" -> Your response: { "executionResult": "जापान की राजधानी टोक्यो है। यह शहर होंशू द्वीप पर स्थित है और यह जापान का सबसे बड़ा शहर है।", "responseLanguage": "hi-IN", "imageQuery": "Tokyo skyline" }
 - Action (English): "Create a painting of a majestic lion in a field of flowers." -> Your response: { "executionResult": "मैंने आपके लिए एक अद्भुत पेंटिंग बनाई है। इस कलाकृति में एक राजसी शेर को फूलों के हरे-भरे खेत में चित्रित किया गया है। सूरज की सुनहरी किरणें उसके अयाल को रोशन करती हैं, और उसकी आँखें ज्ञान और शांति से भरी हैं। चारों ओर, लाल, पीले और बैंगनी रंग के जीवंत फूल खिले हैं, जो एक शांत और सुंदर दृश्य बनाते हैं। यह पेंटिंग प्रकृति की सुंदरता और शक्ति का प्रतीक है, और यह निश्चित रूप से किसी भी कमरे में शांति और प्रेरणा का स्पर्श लाएगी। कलाकृति को बनाने में इस्तेमाल किए गए ब्रश स्ट्रोक नरम और तरल हैं, जो शेर और फूलों को एक स्वप्निल, ईथर गुणवत्ता प्रदान करते हैं।", "responseLanguage": "hi-IN", "imageQuery": "A majestic lion in a field of vibrant flowers, golden hour lighting, beautiful oil painting, detailed brushstrokes." }
-- Action (English): "Make a video about the water cycle" -> Your response: { "executionResult": "ठीक है, मैं जल चक्र पर एक वीडियो बना रहा हूँ।", "responseLanguage": "hi-IN", "videoQuery": "An educational animation explaining the water cycle, showing evaporation, condensation, precipitation, and collection." }
+- Action (English): "Make a video about the water cycle" -> Your response: { "executionResult": "ठीक है, मैं जल चक्र पर एक वीडियो बना रहा हूँ।", "responseLanguage": "hi-IN", "videoQuery": "An educational animation explaining the water cycle, showing evaporation, condensation, precipitation, and collection with clear labels and diagrams." }
 - Action (English): "Solve 2x + 5 = 15" -> Your response: { "executionResult": "निश्चित रूप से। समीकरण 2x + 5 = 15 को हल करने के लिए, हम इन चरणों का पालन करते हैं:\n1. सबसे पहले, हम समीकरण के दोनों पक्षों से 5 घटाते हैं: 2x + 5 - 5 = 15 - 5, जो 2x = 10 हो जाता है।\n2. अगला, हम x का मान निकालने के लिए समीकरण के दोनों पक्षों को 2 से विभाजित करते हैं: 2x / 2 = 10 / 2।\n3. इससे हमें अंतिम उत्तर मिलता है: x = 5।", "responseLanguage": "hi-IN" }
 - Action (English): "Generate 5 questions about World War 2" -> Your response: { "executionResult": "यहाँ द्वितीय विश्व युद्ध पर 5 प्रश्न दिए गए हैं:\n1. द्वितीय विश्व युद्ध किन दो प्रमुख गठबंधनों के बीच लड़ा गया था?\n2. पर्ल हार्बर पर हमले की तारीख क्या थी?\n3. डी-डे आक्रमण कहाँ हुआ था?\n4. होलोकॉस्ट के दौरान कितने यहूदियों का अनुमानित रूप से नरसंहार किया गया था?\n5. द्वितीय विश्व युद्ध को समाप्त करने वाले दो जापानी शहरों पर गिराए गए परमाणु बमों के नाम क्या थे?", "responseLanguage": "hi-IN" }
 - Action (English): "What is photosynthesis? Write the answer on A4 paper." -> Your response: { "executionResult": "विषय: प्रकाश संश्लेषण\n\n- प्रकाश संश्लेषण वह प्रक्रिया है जिसके द्वारा हरे पौधे और कुछ अन्य जीव सूर्य के प्रकाश का उपयोग करके पोषक तत्वों का संश्लेषण करते हैं।\n- इस प्रक्रिया में, पौधे क्लोरोफिल की मदद से कार्बन डाइऑक्साइड, पानी और सूर्य के प्रकाश को ग्लूकोज (ऊर्जा) और ऑक्सीजन में बदलते हैं।\n- यह पृथ्वी पर जीवन के लिए आवश्यक है क्योंकि यह वायुमंडल में ऑक्सीजन का उत्पादन करता है।", "responseLanguage": "hi-IN", "imageQuery": "A photograph of an A4 paper on a wooden desk. The paper has the title 'प्रकाश संश्लेषण' and bullet points explaining the process in Hindi." }
@@ -114,7 +114,11 @@ const executePhoneActionFlow = ai.defineFlow(
         videoUrl = videoResult.videoUrl;
       } catch (e) {
         console.error("Video generation failed", e);
-        // Continue without a video if generation fails
+        // Return a specific error message to the user
+        return {
+          executionResult: `क्षमा करें, वीडियो बनाने में कोई समस्या हुई: ${e instanceof Error ? e.message : String(e)}`,
+          responseLanguage: 'hi-IN',
+        };
       }
     }
     
