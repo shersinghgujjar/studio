@@ -73,8 +73,12 @@ const generateVideoFlow = ai.defineFlow(
             throw new Error(`Failed to download video: ${videoDownloadResponse.statusText}`);
         }
         
-        const videoBuffer = await videoDownloadResponse.arrayBuffer();
-        const base64Video = Buffer.from(videoBuffer).toString('base64');
+        const chunks = [];
+        for await (const chunk of videoDownloadResponse.body) {
+            chunks.push(chunk);
+        }
+        const videoBuffer = Buffer.concat(chunks);
+        const base64Video = videoBuffer.toString('base64');
 
         return {
             videoUrl: `data:video/mp4;base64,${base64Video}`,
