@@ -1,5 +1,5 @@
 
-'use client';
+      'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip, RefreshCw } from 'lucide-react';
@@ -72,6 +72,40 @@ export default function IronAssistantPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Load chat history from localStorage on initial render
+  useEffect(() => {
+    if (isBrowser) {
+      try {
+        const savedMessages = localStorage.getItem('chatHistory');
+        if (savedMessages && JSON.parse(savedMessages).length > 0) {
+          setMessages(JSON.parse(savedMessages));
+        } else {
+            const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+            setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
+            typeAndSpeak(welcomeText, 'hi-IN', {}, true); // Pass true to skip starting listener
+        }
+      } catch (error) {
+        console.error("Could not load chat history:", error);
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Save chat history to localStorage whenever it changes
+  useEffect(() => {
+    if (isBrowser && messages.length > 0) {
+      try {
+        // We don't save the initial welcome message alone
+        if (messages.length === 1 && messages[0].content.includes("नमस्ते बॉस")) {
+            return;
+        }
+        localStorage.setItem('chatHistory', JSON.stringify(messages));
+      } catch (error) {
+        console.error("Could not save chat history:", error);
+      }
+    }
+  }, [messages]);
+
   const startListening = () => {
     if (recognitionRef.current && !isListening) {
       try {
@@ -92,7 +126,7 @@ export default function IronAssistantPage() {
     }
   };
   
-  const typeAndSpeak = (text: string, lang: string = 'hi-IN', options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}) => {
+  const typeAndSpeak = (text: string, lang: string = 'hi-IN', options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}, skipStartListening?: boolean) => {
     if (!isBrowser || !window.speechSynthesis) return;
 
     const messageId = generateUniqueId();
@@ -130,11 +164,13 @@ export default function IronAssistantPage() {
           msg.id === messageId ? { ...msg, content: text } : msg
         )
       );
-      setTimeout(() => {
-        if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
-          startListening();
-        }
-      }, 5000);
+      if (!skipStartListening) {
+        setTimeout(() => {
+          if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
+            startListening();
+          }
+        }, 5000);
+      }
     };
 
     window.speechSynthesis.cancel();
@@ -494,9 +530,13 @@ export default function IronAssistantPage() {
       setMicPermission('granted');
 
       setupSpeechRecognition();
-      const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
-      setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
-      typeAndSpeak(welcomeText, 'hi-IN');
+      if (messages.length === 0) {
+        const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+        setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
+        typeAndSpeak(welcomeText, 'hi-IN');
+      } else {
+         startListening();
+      }
 
     } catch (error) {
       console.error("Microphone permission error:", error);
@@ -569,9 +609,12 @@ export default function IronAssistantPage() {
   };
   
   const handleClearMessages = () => {
-    const initialMessage = messages.find(m => m.content.includes("नमस्ते बॉस"));
-    setMessages(initialMessage ? [initialMessage] : []);
+    const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+    setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
     setAttachedFile(null);
+    if(isBrowser) {
+        localStorage.removeItem('chatHistory');
+    }
   }
 
   const renderMainContent = () => {
@@ -798,3 +841,6 @@ export default function IronAssistantPage() {
     </div>
   );
 }
+
+    
+    
