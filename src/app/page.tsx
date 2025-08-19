@@ -2,7 +2,7 @@
       'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip, RefreshCw, Languages } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip, RefreshCw, Languages, Settings } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { analyzeMedia, AnalyzeMediaInput } from '@/ai/flows/analyze-media';
@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 
 interface Message {
@@ -53,6 +54,7 @@ export default function IronAssistantPage() {
   const [isTranslateOpen, setIsTranslateOpen] = useState(false);
   const [translateText, setTranslateText] = useState('');
   const [translateLanguage, setTranslateLanguage] = useState('');
+  const [chatLanguage, setChatLanguage] = useState('hi-IN');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -78,17 +80,22 @@ export default function IronAssistantPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Load chat history from localStorage on initial render
+  // Load settings and chat history from localStorage on initial render
   useEffect(() => {
     if (isBrowser) {
       try {
+        const savedLang = localStorage.getItem('chatLanguage');
+        if (savedLang) {
+          setChatLanguage(savedLang);
+        }
+
         const savedMessages = localStorage.getItem('chatHistory');
         if (savedMessages && JSON.parse(savedMessages).length > 0) {
           setMessages(JSON.parse(savedMessages));
         } else {
-            const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+            const welcomeText = chatLanguage.startsWith('hi') ? "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।" : "Hello Boss, I am Sher Singh. I am ready to serve you.";
             // Set initial message but don't speak it automatically on first load, wait for user interaction.
-            setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
+            setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: chatLanguage }]);
         }
       } catch (error) {
         console.error("Could not load chat history:", error);
@@ -102,7 +109,7 @@ export default function IronAssistantPage() {
     if (isBrowser && messages.length > 0) {
       try {
         // We don't save the initial welcome message alone
-        if (messages.length === 1 && messages[0].content.includes("नमस्ते बॉस")) {
+        if (messages.length === 1 && messages[0].content.includes("नमस्ते बॉस") || messages[0].content.includes("Hello Boss")) {
             return;
         }
         // Create a lighter version of messages to save, excluding large data URIs from content of media messages.
@@ -140,6 +147,15 @@ export default function IronAssistantPage() {
     }
   }, [messages, toast]);
 
+  useEffect(() => {
+      if(isBrowser) {
+        localStorage.setItem('chatLanguage', chatLanguage);
+        if (recognitionRef.current) {
+            recognitionRef.current.lang = chatLanguage;
+        }
+      }
+  }, [chatLanguage]);
+
   const startListening = () => {
     if (recognitionRef.current && !isListening) {
       try {
@@ -160,7 +176,7 @@ export default function IronAssistantPage() {
     }
   };
   
-  const typeAndSpeak = (text: string, lang: string = 'hi-IN', options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}) => {
+  const typeAndSpeak = (text: string, lang: string = chatLanguage, options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}) => {
     if (!isBrowser || !window.speechSynthesis) return;
   
     const messageId = generateUniqueId();
@@ -249,7 +265,7 @@ export default function IronAssistantPage() {
     } catch (error) {
       console.error(`Error accessing camera with facingMode ${facingMode}:`, error);
       setCameraPermission(false);
-      typeAndSpeak("मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।", 'hi-IN');
+      typeAndSpeak(chatLanguage.startsWith('hi') ? "मैं कैमरे तक नहीं पहुँच सकता। कृपया अनुमति सक्षम करें।" : "I can't access the camera. Please enable permissions.", chatLanguage);
       toast({
         variant: 'destructive',
         title: 'Camera Access Denied',
@@ -264,7 +280,7 @@ export default function IronAssistantPage() {
     stopListening();
     await getCameraDevices();
     await getMediaStream(currentCamera === 'user' ? 'user' : 'environment');
-    typeAndSpeak("कैमरा खुल गया है।", 'hi-IN');
+    typeAndSpeak(chatLanguage.startsWith('hi') ? "कैमरा खुल गया है।" : "Camera is open.", chatLanguage);
   };
 
   const handleCapturePhoto = () => {
@@ -278,7 +294,7 @@ export default function IronAssistantPage() {
         const dataUri = canvas.toDataURL('image/jpeg');
         
         addMessage('image', dataUri);
-        typeAndSpeak("मैंने फोटो ले ली है।", 'hi-IN');
+        typeAndSpeak(chatLanguage.startsWith('hi') ? "मैंने फोटो ले ली है।" : "I've taken the photo.", chatLanguage);
         
         setShowCamera(false);
         cleanupMedia();
@@ -317,12 +333,12 @@ export default function IronAssistantPage() {
             const url = URL.createObjectURL(blob);
             
             addMessage('video', url);
-            typeAndSpeak("वीडियो रिकॉर्ड हो गया है।", 'hi-IN');
+            typeAndSpeak(chatLanguage.startsWith('hi') ? "वीडियो रिकॉर्ड हो गया है।" : "Video has been recorded.", chatLanguage);
 
             setShowVideoRecorder(false);
             cleanupMedia();
         };
-        typeAndSpeak("वीडियो रिकॉर्डर तैयार है।", 'hi-IN');
+        typeAndSpeak(chatLanguage.startsWith('hi') ? "वीडियो रिकॉर्डर तैयार है।" : "Video recorder is ready.", chatLanguage);
     }
   };
   
@@ -340,7 +356,7 @@ export default function IronAssistantPage() {
       recordedChunksRef.current = [];
       mediaRecorderRef.current.start();
       setIsRecording(true);
-      typeAndSpeak("रिकॉर्डिंग शुरू।", 'hi-IN');
+      typeAndSpeak(chatLanguage.startsWith('hi') ? "रिकॉर्डिंग शुरू।" : "Recording started.", chatLanguage);
     }
   };
 
@@ -354,7 +370,7 @@ export default function IronAssistantPage() {
   const handleSwitchCamera = (facingMode: 'user' | 'environment') => {
     const newCamera = facingMode;
     setCurrentCamera(newCamera);
-    typeAndSpeak(newCamera === 'user' ? "फ्रंट कैमरे पर स्विच कर रहा हूँ।" : "बैक कैमरे पर स्विच कर रहा हूँ।", 'hi-IN');
+    typeAndSpeak(newCamera === 'user' ? (chatLanguage.startsWith('hi') ? "फ्रंट कैमरे पर स्विच कर रहा हूँ।" : "Switching to front camera.") : (chatLanguage.startsWith('hi') ? "बैक कैमरे पर स्विच कर रहा हूँ।" : "Switching to back camera."), chatLanguage);
     if(showCamera) {
         getMediaStream(newCamera);
     }
@@ -385,6 +401,12 @@ export default function IronAssistantPage() {
       const interpreted = await interpretVoiceCommand({ voiceCommand: command });
       let messageIdToUpdate: string | undefined;
 
+      const baseActionPayload = {
+        voiceCommand: interpreted.action,
+        intent: interpreted.intent,
+        chatLanguage: chatLanguage
+      };
+
       if (fileToAnalyze) {
         const analyzeInput: AnalyzeMediaInput = {
           question: command,
@@ -394,8 +416,7 @@ export default function IronAssistantPage() {
         typeAndSpeak(result.analysis, 'hi-IN');
       } else if (interpreted.intent === 'translate_text' && interpreted.textToTranslate && interpreted.targetLanguage) {
         const result = await executePhoneAction({
-          voiceCommand: interpreted.action,
-          intent: interpreted.intent,
+          ...baseActionPayload,
           textToTranslate: interpreted.textToTranslate,
           targetLanguage: interpreted.targetLanguage,
         });
@@ -407,18 +428,20 @@ export default function IronAssistantPage() {
           intent: 'translate_text',
           textToTranslate: options.textToTranslate,
           targetLanguage: options.targetLanguage,
+          chatLanguage: chatLanguage,
         });
         typeAndSpeak(result.executionResult, result.responseLanguage);
       } else if (interpreted.intent === 'create_study_video') {
-          messageIdToUpdate = typeAndSpeak("ठीक है, मैं आपके लिए एक वीडियो बना रहा हूँ। इसमें कुछ समय लग सकता है...", 'hi-IN', { isLoadingVideo: true });
-          const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+          const loadingMessage = chatLanguage.startsWith('hi') ? "ठीक है, मैं आपके लिए एक वीडियो बना रहा हूँ। इसमें कुछ समय लग सकता है..." : "Okay, I'm creating a video for you. This might take a moment...";
+          messageIdToUpdate = typeAndSpeak(loadingMessage, chatLanguage, { isLoadingVideo: true });
+          const result = await executePhoneAction(baseActionPayload);
           setMessages(prev => prev.map(msg => 
               msg.id === messageIdToUpdate 
-              ? { ...msg, videoUrl: result.videoUrl, isLoadingVideo: false, content: "यह रहा आपका वीडियो:" } 
+              ? { ...msg, videoUrl: result.videoUrl, isLoadingVideo: false, content: chatLanguage.startsWith('hi') ? "यह रहा आपका वीडियो:" : "Here is your video:" } 
               : msg
           ));
           if (!result.videoUrl) {
-            typeAndSpeak("क्षमा करें, वीडियो बनाने में कोई समस्या हुई।", 'hi-IN');
+            typeAndSpeak(chatLanguage.startsWith('hi') ? "क्षमा करें, वीडियो बनाने में कोई समस्या हुई।" : "Sorry, there was an issue creating the video.", chatLanguage);
           }
 
       } else if (interpreted.intent === 'open_camera') {
@@ -432,42 +455,42 @@ export default function IronAssistantPage() {
         await handleStartRecordingCommand();
       } else if (interpreted.intent === 'stop_video_recording') {
         handleStopRecording();
-        typeAndSpeak("रिकॉर्डिंग रोक दी गई है।", 'hi-IN');
+        typeAndSpeak(chatLanguage.startsWith('hi') ? "रिकॉर्डिंग रोक दी गई है।" : "Recording stopped.", chatLanguage);
       } else if (interpreted.intent === 'switch_camera_front') {
         handleSwitchCamera('user');
       } else if (interpreted.intent === 'switch_camera_back') {
         handleSwitchCamera('environment');
       }
       else if (interpreted.intent === 'close_tab') {
-          const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+          const result = await executePhoneAction(baseActionPayload);
           typeAndSpeak(result.executionResult, result.responseLanguage);
           setTimeout(() => window.close(), 2000);
       }
       else if (interpreted.intent === 'open_website' && interpreted.url) {
         window.open(interpreted.url, '_blank');
-        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+        const result = await executePhoneAction(baseActionPayload);
         typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else if (interpreted.intent === 'open_youtube') {
         window.open('https://www.youtube.com', '_blank');
-        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+        const result = await executePhoneAction(baseActionPayload);
         typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else if (interpreted.intent === 'open_whatsapp') {
         window.open('https://web.whatsapp.com/', '_blank');
-        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+        const result = await executePhoneAction(baseActionPayload);
         typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else if (interpreted.intent === 'call' && interpreted.phoneNumber) {
         window.open(`tel:${interpreted.phoneNumber}`);
-        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+        const result = await executePhoneAction(baseActionPayload);
         typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else {
-        const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
+        const result = await executePhoneAction(baseActionPayload);
         typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl, videoUrl: result.videoUrl });
       }
 
     } catch (error) {
       console.error("AI Action Error:", error);
-      const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
-      typeAndSpeak(errorMessage, 'hi-IN');
+      const errorMessage = chatLanguage.startsWith('hi') ? "क्षमा करें, मुझे उस कमांड में समस्या हुई।" : "Sorry, I had trouble with that command.";
+      typeAndSpeak(errorMessage, chatLanguage);
     } finally {
       setIsProcessing(false);
       setTranscript('');
@@ -484,7 +507,7 @@ export default function IronAssistantPage() {
         const type = file.type.startsWith('image/') ? 'image' : 'video';
         setAttachedFile({ dataUri, type });
         addMessage(type, dataUri);
-        typeAndSpeak(type === 'image' ? "फोटो संलग्न है। अब आप अपना प्रश्न पूछ सकते हैं।" : "वीडियो संलग्न है। अब आप अपना प्रश्न पूछ सकते हैं।", 'hi-IN');
+        typeAndSpeak(type === 'image' ? (chatLanguage.startsWith('hi') ? "फोटो संलग्न है। अब आप अपना प्रश्न पूछ सकते हैं।" : "Photo attached. You can now ask your question.") : (chatLanguage.startsWith('hi') ? "वीडियो संलग्न है। अब आप अपना प्रश्न पूछ सकते हैं।" : "Video attached. You can now ask your question."), chatLanguage);
       };
       reader.readAsDataURL(file);
     }
@@ -514,6 +537,7 @@ export default function IronAssistantPage() {
     const recognition = new SpeechRecognition() as CustomSpeechRecognition;
     recognition.continuous = false; // Process after each utterance
     recognition.interimResults = true;
+    recognition.lang = chatLanguage;
     
     recognition.onstart = () => {
       setIsListening(true);
@@ -531,8 +555,8 @@ export default function IronAssistantPage() {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setMicPermission('denied');
         toast({
-            title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
-            description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
+            title: chatLanguage.startsWith('hi') ? "माइक्रोफ़ोन एक्सेस अस्वीकृत" : "Microphone Access Denied",
+            description: chatLanguage.startsWith('hi') ? "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।" : "Please enable microphone permissions to use the assistant.",
             variant: "destructive",
         });
       } else if (event.error !== 'no-speech' && event.error !== 'aborted' && event.error !== 'network') {
@@ -576,8 +600,8 @@ export default function IronAssistantPage() {
 
       setupSpeechRecognition();
       if (messages.length <= 1) { // Only speak welcome if no real history
-        const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
-        typeAndSpeak(welcomeText, 'hi-IN');
+        const welcomeText = chatLanguage.startsWith('hi') ? "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।" : "Hello Boss, I am Sher Singh. I am ready to serve you.";
+        typeAndSpeak(welcomeText, chatLanguage);
       } else {
          startListening();
       }
@@ -651,8 +675,8 @@ export default function IronAssistantPage() {
   };
   
   const handleClearMessages = () => {
-    const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
-    setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
+    const welcomeText = chatLanguage.startsWith('hi') ? "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।" : "Hello Boss, I am Sher Singh. I am ready to serve you.";
+    setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: chatLanguage }]);
     setAttachedFile(null);
     if(isBrowser) {
         localStorage.removeItem('chatHistory');
@@ -705,7 +729,7 @@ export default function IronAssistantPage() {
         <div className="flex justify-center w-full">
           <Button onClick={handleCapturePhoto} size="lg" disabled={cameraPermission === false}>
             <Camera className="mr-2 h-5 w-5" />
-            फोटो खींचें
+            {chatLanguage.startsWith('hi') ? 'फोटो खींचें' : 'Take Photo'}
           </Button>
         </div>
       );
@@ -716,7 +740,7 @@ export default function IronAssistantPage() {
         <div className="flex justify-center w-full">
           <Button onClick={isRecording ? handleStopRecording : handleStartRecording} size="lg" variant={isRecording ? 'destructive' : 'default'} disabled={cameraPermission === false}>
             {isRecording ? <Square className="mr-2 h-5 w-5" /> : <Video className="mr-2 h-5 w-5" />}
-            {isRecording ? 'रिकॉर्डिंग रोकें' : 'रिकॉर्डिंग शुरू करें'}
+            {isRecording ? (chatLanguage.startsWith('hi') ? 'रिकॉर्डिंग रोकें' : 'Stop Recording') : (chatLanguage.startsWith('hi') ? 'रिकॉर्डिंग शुरू करें' : 'Start Recording')}
           </Button>
         </div>
       );
@@ -735,13 +759,48 @@ export default function IronAssistantPage() {
             onChange={handleFileChange} 
             accept="image/*,video/*"
         />
-        <Button type="button" size="icon" variant="outline" className="bg-card/80" onClick={() => setIsTranslateOpen(true)}>
-            <Languages className="h-5 w-5" />
-            <span className="sr-only">Translate</span>
-        </Button>
+        <Popover>
+            <PopoverTrigger asChild>
+                <Button type="button" size="icon" variant="outline" className="bg-card/80">
+                    <Settings className="h-5 w-5" />
+                    <span className="sr-only">Settings</span>
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+                <div className="p-4 grid gap-4">
+                    <div className="space-y-2">
+                        <h4 className="font-medium leading-none">Settings</h4>
+                        <p className="text-sm text-muted-foreground">
+                            Adjust assistant settings.
+                        </p>
+                    </div>
+                     <div className="grid gap-2">
+                        <Label htmlFor="chat-language">Chat Language</Label>
+                        <Select onValueChange={setChatLanguage} defaultValue={chatLanguage}>
+                            <SelectTrigger id="chat-language">
+                                <SelectValue placeholder="Select a language" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="en-US">English (US)</SelectItem>
+                                <SelectItem value="en-GB">English (UK)</SelectItem>
+                                <SelectItem value="hi-IN">Hindi</SelectItem>
+                                <SelectItem value="es-ES">Spanish</SelectItem>
+                                <SelectItem value="fr-FR">French</SelectItem>
+                                <SelectItem value="de-DE">German</SelectItem>
+                                <SelectItem value="ja-JP">Japanese</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                     <Button type="button" size="sm" variant="outline" onClick={() => setIsTranslateOpen(true)}>
+                        <Languages className="mr-2 h-4 w-4" />
+                        Open Translator
+                    </Button>
+                </div>
+            </PopoverContent>
+        </Popover>
         <Input 
             type="text" 
-            placeholder={isListening ? "सुन रहा हूँ..." : "बोलने के लिए माइक पर क्लिक करें..."}
+            placeholder={isListening ? (chatLanguage.startsWith('hi') ? "सुन रहा हूँ..." : "Listening...") : (chatLanguage.startsWith('hi') ? "बोलने के लिए माइक पर क्लिक करें..." : "Click mic to speak...")}
             value={textInput || transcript} 
             onChange={(e) => setTextInput(e.target.value)} 
             className="flex-1 bg-card/80"
@@ -856,7 +915,7 @@ export default function IronAssistantPage() {
       <div className="fixed top-0 left-0 right-0 z-10 p-4 bg-background/80 backdrop-blur-sm">
         <div className="text-center max-w-2xl mx-auto">
             <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
-            <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें'))}</p>
+            <p className="text-lg text-foreground/80 mt-2">{isProcessing ? (chatLanguage.startsWith('hi') ? 'सोच रहा हूँ...' : 'Thinking...') : (isListening ? (chatLanguage.startsWith('hi') ? 'सुन रहा हूँ...' : 'Listening...') : (isRecording ? (chatLanguage.startsWith('hi') ? 'रिकॉर्डिंग...' : 'Recording...') : (chatLanguage.startsWith('hi') ? 'शुरू करने के लिए बोलें' : 'Speak to start')))}</p>
         </div>
         {messages.length > 1 && (
             <Button 
