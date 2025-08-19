@@ -758,8 +758,6 @@ export default function IronAssistantPage() {
     )
   }
 
-  const showWelcomeEmoji = messages.length <= 1;
-
   return (
     <div className="flex flex-col items-center w-full min-h-screen bg-background text-foreground p-4">
       <div className="fixed top-0 left-0 right-0 z-10 p-4 bg-background/80 backdrop-blur-sm">
@@ -841,3 +839,5 @@ export default function IronAssistantPage() {
     </div>
   );
 }
+
+    
