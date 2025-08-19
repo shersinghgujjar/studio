@@ -36,7 +36,6 @@ export default function IronAssistantPage() {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [feedback, setFeedback] = useState("शुरू करने के लिए क्लिक करें");
   const [micPermission, setMicPermission] = useState<PermissionState | 'not-supported' | 'prompt' | null>(null);
   const [cameraPermission, setCameraPermission] = useState<boolean | null>(null);
   const [showCamera, setShowCamera] = useState(false);
@@ -47,7 +46,6 @@ export default function IronAssistantPage() {
   const [attachedFile, setAttachedFile] = useState<{dataUri: string, type: 'image' | 'video'} | null>(null);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [currentCamera, setCurrentCamera] = useState<string>('user');
-  const [isAwake, setIsAwake] = useState(false);
 
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
@@ -83,8 +81,8 @@ export default function IronAssistantPage() {
           setMessages(JSON.parse(savedMessages));
         } else {
             const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
+            // Set initial message but don't speak it automatically on first load, wait for user interaction.
             setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
-            typeAndSpeak(welcomeText, 'hi-IN', {}, true); // Pass true to skip starting listener
         }
       } catch (error) {
         console.error("Could not load chat history:", error);
@@ -128,7 +126,7 @@ export default function IronAssistantPage() {
     }
   };
   
-  const typeAndSpeak = (text: string, lang: string = 'hi-IN', options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}, skipStartListening?: boolean) => {
+  const typeAndSpeak = (text: string, lang: string = 'hi-IN', options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}) => {
     if (!isBrowser || !window.speechSynthesis) return;
   
     const messageId = generateUniqueId();
@@ -142,7 +140,7 @@ export default function IronAssistantPage() {
       isLoadingVideo: options.isLoadingVideo
     }]);
   
-    // Remove special characters for cleaner speech
+    stopListening();
     const cleanedText = text.replace(/[,.*\/#*"'`:;!?\/\(\)\-\+&_\$#@~`|•√π÷×§\\}{=\°¥€¢£%©®™✓]/g, ' ');
     const utterance = new SpeechSynthesisUtterance(cleanedText);
     utterance.lang = lang;
@@ -336,7 +334,6 @@ export default function IronAssistantPage() {
     
     stopListening();
     setIsProcessing(true);
-    setFeedback("सोच रहा हूँ...");
     setTranscript(command);
 
     if (attachedFile) {
@@ -372,22 +369,13 @@ export default function IronAssistantPage() {
 
       } else if (interpreted.intent === 'open_camera') {
         await handleOpenCamera();
-        setIsProcessing(false);
-        setTranscript('');
-        return;
       }
        else if (interpreted.intent === 'take_photo') {
         await handleTakePhotoCommand();
       } else if (interpreted.intent === 'open_video_recorder') {
         await handleOpenVideoRecorder();
-        setIsProcessing(false);
-        setTranscript('');
-        return;
       } else if (interpreted.intent === 'start_video_recording') {
         await handleStartRecordingCommand();
-        setIsProcessing(false);
-        setTranscript('');
-        return;
       } else if (interpreted.intent === 'stop_video_recording') {
         handleStopRecording();
         typeAndSpeak("रिकॉर्डिंग रोक दी गई है।", 'hi-IN');
@@ -427,13 +415,9 @@ export default function IronAssistantPage() {
       const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
       typeAndSpeak(errorMessage, 'hi-IN');
     } finally {
-      setIsAwake(false);
-      const interpreted = await interpretVoiceCommand({ voiceCommand: command });
-      if (!['open_camera', 'open_video_recorder', 'start_video_recording', 'take_photo'].includes(interpreted.intent)) {
-          setIsProcessing(false);
-          setTranscript('');
-      }
-      startListening();
+      setIsProcessing(false);
+      setTranscript('');
+      // Don't auto-start listening, wait for utterance onEnd
     }
   };
 
@@ -465,23 +449,17 @@ export default function IronAssistantPage() {
     if (!SpeechRecognition || recognitionRef.current) return;
 
     const recognition = new SpeechRecognition() as CustomSpeechRecognition;
-    recognition.continuous = true;
+    recognition.continuous = false; // Process after each utterance
     recognition.interimResults = true;
     
     recognition.onstart = () => {
       setIsListening(true);
-       if (isAwake) {
-        setFeedback("सुन रहा हूँ...");
-      } else if (!isProcessingRef.current) {
-        setFeedback("चिकू बोलो...");
-      }
     };
 
     recognition.onend = () => {
       setIsListening(false);
-      // Continuous listening
-      if (!isProcessingRef.current && !showCamera && !showVideoRecorder && !window.speechSynthesis.speaking) {
-         startListening();
+      if (!isProcessingRef.current && !window.speechSynthesis.speaking && !showCamera && !showVideoRecorder) {
+        startListening();
       }
     };
 
@@ -489,7 +467,6 @@ export default function IronAssistantPage() {
       setIsListening(false);
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setMicPermission('denied');
-        setFeedback("माइक्रोफ़ोन एक्सेस अस्वीकृत।");
         toast({
             title: "माइक्रोफ़ोन एक्सेस अस्वीकृत",
             description: "सहायक का उपयोग करने के लिए कृपया माइक्रोफ़ोन अनुमतियों को सक्षम करें।",
@@ -501,28 +478,19 @@ export default function IronAssistantPage() {
     };
 
     recognition.onresult = async (event) => {
-      const finalTranscript = Array.from(event.results)
-        .map(result => result[0])
-        .map(result => result.transcript)
-        .join('');
-      
-      const lastResult = event.results[event.results.length - 1];
-      const lastTranscript = lastResult[0].transcript.trim().toLowerCase();
-
-      if (isAwake) {
-        if (lastResult.isFinal) {
-          setTranscript('');
-          setIsAwake(false);
-          await processCommand(lastTranscript);
+      let finalTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          finalTranscript += event.results[i][0].transcript;
         } else {
-          setTranscript(finalTranscript);
+          setTranscript(event.results[i][0].transcript);
         }
-      } else {
-        if (lastTranscript.includes('chiku') || lastTranscript.includes('chikoo') || lastTranscript.includes('चीकू')) {
-            setIsAwake(true);
-            typeAndSpeak("जी बॉस?", 'hi-IN');
-            setTranscript('');
-        }
+      }
+
+      finalTranscript = finalTranscript.trim();
+      if (finalTranscript) {
+        setTranscript('');
+        processCommand(finalTranscript);
       }
     };
     
@@ -534,7 +502,6 @@ export default function IronAssistantPage() {
     isInitializedRef.current = true;
     
     if (!SpeechRecognition) {
-      setFeedback("ब्राउज़र समर्थित नहीं है।");
       setMicPermission('not-supported');
       return;
     }
@@ -545,9 +512,8 @@ export default function IronAssistantPage() {
       setMicPermission('granted');
 
       setupSpeechRecognition();
-      if (messages.length === 0) {
+      if (messages.length <= 1) { // Only speak welcome if no real history
         const welcomeText = "नमस्ते बॉस, मैं शेर सिंह। मैं आपकी सेवा के लिए तैयार हूँ।";
-        setMessages([{ id: generateUniqueId(), type: 'assistant', content: welcomeText, language: 'hi-IN' }]);
         typeAndSpeak(welcomeText, 'hi-IN');
       } else {
          startListening();
@@ -557,7 +523,6 @@ export default function IronAssistantPage() {
       console.error("Microphone permission error:", error);
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
         setMicPermission('denied');
-        setFeedback("माइक्रोफ़ोन का उपयोग अस्वीकार कर दिया गया।");
       }
     }
   };
@@ -570,8 +535,6 @@ export default function IronAssistantPage() {
           return;
       }
       if (!navigator.permissions) {
-        // Fallback for browsers that don't support Permissions API
-        // We will prompt on first user interaction
         setMicPermission('prompt');
         return;
       }
@@ -588,7 +551,7 @@ export default function IronAssistantPage() {
         };
       } catch (error) {
         console.error("Could not query microphone permission:", error);
-        setMicPermission('prompt'); // Assume we need to prompt
+        setMicPermission('prompt'); 
       }
     };
 
@@ -609,17 +572,18 @@ export default function IronAssistantPage() {
   }, []);
   
   useEffect(() => {
-    if (!showCamera && !showVideoRecorder) {
-        setIsProcessing(false);
-        setTranscript('');
+    if (!showCamera && !showVideoRecorder && micPermission === 'granted') {
+      setIsProcessing(false);
+      setTranscript('');
+      startListening();
     }
-  }, [showCamera, showVideoRecorder]);
+  }, [showCamera, showVideoRecorder, micPermission]);
 
   const getIndicatorIcon = () => {
     if (micPermission === 'denied') return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
     if (isProcessing) return <LoaderCircle className="w-20 h-20 md:w-24 md:h-24 text-accent animate-spin" />;
     if (isRecording) return <CircleDot className="w-20 h-20 md:w-24 md:h-24 text-red-500 animate-pulse" />;
-    if (isListening || isAwake) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
+    if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
     return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
   
@@ -631,6 +595,18 @@ export default function IronAssistantPage() {
         localStorage.removeItem('chatHistory');
     }
   }
+  
+  const handleMicButtonClick = () => {
+    if (micPermission === 'granted') {
+      if (isListening) {
+        stopListening();
+      } else {
+        startListening();
+      }
+    } else {
+      initAssistant(true);
+    }
+  };
 
   const renderMainContent = () => {
     if (showCamera || showVideoRecorder) {
@@ -664,7 +640,7 @@ export default function IronAssistantPage() {
     if (showCamera) {
       return (
         <div className="flex justify-center w-full">
-          <Button onClick={() => handleCapturePhoto()} size="lg" disabled={cameraPermission === false}>
+          <Button onClick={handleCapturePhoto} size="lg" disabled={cameraPermission === false}>
             <Camera className="mr-2 h-5 w-5" />
             फोटो खींचें
           </Button>
@@ -698,7 +674,7 @@ export default function IronAssistantPage() {
         />
         <Input 
             type="text" 
-            placeholder={isListening ? (isAwake ? "मैं सुन रहा हूँ..." : "चिकू बोलो...") : "बोलने के लिए माइक पर क्लिक करें..."}
+            placeholder={isListening ? "सुन रहा हूँ..." : "बोलने के लिए माइक पर क्लिक करें..."}
             value={textInput || transcript} 
             onChange={(e) => setTextInput(e.target.value)} 
             className="flex-1 bg-card/80"
@@ -763,7 +739,7 @@ export default function IronAssistantPage() {
       <div className="fixed top-0 left-0 right-0 z-10 p-4 bg-background/80 backdrop-blur-sm">
         <div className="text-center max-w-2xl mx-auto">
             <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
-            <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isAwake ? 'सुन रहा हूँ...' : (isListening ? 'चिकू बोलो...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें')))}</p>
+            <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें'))}</p>
         </div>
         {messages.length > 1 && (
             <Button 
@@ -819,18 +795,19 @@ export default function IronAssistantPage() {
         <div className="w-full flex-shrink-0 pt-4">
             <div className="flex flex-col items-center gap-4">
                 {(!showCamera && !showVideoRecorder) && (
-                    <div
+                    <button
+                        onClick={handleMicButtonClick}
                         className={cn(
                         "relative flex items-center justify-center w-28 h-28 rounded-full transition-all duration-300 ease-in-out bg-card/50 border-4 border-accent/30",
                         isListening || isRecording ? "bg-accent/20" : "bg-primary/10",
                         )}
                     >
-                        <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording || isAwake) && "animate-pulse-glow")}></div>
+                        <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
                         <div className="absolute inset-1 rounded-full border-2 border-accent/50"></div>
                         <div className='w-20 h-20 md:w-24 md:h-24'>
                         {getIndicatorIcon()}
                         </div>
-                    </div>
+                    </button>
                 )}
                 {renderBottomControls()}
             </div>
