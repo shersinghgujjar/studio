@@ -128,22 +128,24 @@ export default function IronAssistantPage() {
   
   const typeAndSpeak = (text: string, lang: string = 'hi-IN', options: { imageUrl?: string; videoUrl?: string; isLoadingVideo?: boolean } = {}, skipStartListening?: boolean) => {
     if (!isBrowser || !window.speechSynthesis) return;
-
+  
     const messageId = generateUniqueId();
-    setMessages(prev => [...prev, { 
-      id: messageId, 
-      type: 'assistant', 
-      content: '', 
-      language: lang, 
-      imageUrl: options.imageUrl, 
-      videoUrl: options.videoUrl, 
-      isLoadingVideo: options.isLoadingVideo 
+    setMessages(prev => [...prev, {
+      id: messageId,
+      type: 'assistant',
+      content: '',
+      language: lang,
+      imageUrl: options.imageUrl,
+      videoUrl: options.videoUrl,
+      isLoadingVideo: options.isLoadingVideo
     }]);
-
-    const utterance = new SpeechSynthesisUtterance(text);
+  
+    // Remove special characters for cleaner speech
+    const cleanedText = text.replace(/[,.*\/#*"'`:;!?\/\(\)\-\+&_\$#@~`|•√π÷×§\\}{=\°¥€¢£%©®™✓]/g, ' ');
+    const utterance = new SpeechSynthesisUtterance(cleanedText);
     utterance.lang = lang;
     utterance.rate = 1.0;
-
+  
     let charIndex = 0;
     const typeInterval = setInterval(() => {
       setMessages(prev =>
@@ -156,7 +158,7 @@ export default function IronAssistantPage() {
         clearInterval(typeInterval);
       }
     }, 50);
-
+  
     utterance.onend = () => {
       clearInterval(typeInterval);
       setMessages(prev =>
@@ -164,15 +166,11 @@ export default function IronAssistantPage() {
           msg.id === messageId ? { ...msg, content: text } : msg
         )
       );
-      if (!skipStartListening) {
-        setTimeout(() => {
-          if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
-            startListening();
-          }
-        }, 5000);
-      }
+       if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
+          startListening();
+        }
     };
-
+  
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
     return messageId;
@@ -476,9 +474,7 @@ export default function IronAssistantPage() {
     recognition.onend = () => {
       setIsListening(false);
       if (!isProcessingRef.current && !showCamera && !showVideoRecorder && !window.speechSynthesis.speaking) {
-        setTimeout(() => {
-           startListening();
-        }, 100);
+         startListening();
       }
     };
 
@@ -669,37 +665,9 @@ export default function IronAssistantPage() {
     }
 
     return (
-      <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
-        <input
-          type="file"
-          ref={fileInputRef}
-          onChange={handleFileChange}
-          className="hidden"
-          accept="image/*,video/*"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={isProcessing}
-          className="bg-card/80 backdrop-blur-sm border-accent/30 hover:bg-accent/20"
-        >
-          <Paperclip className="h-5 w-5" />
-          <span className="sr-only">Attach file</span>
-        </Button>
-        <Input 
-          value={textInput}
-          onChange={(e) => setTextInput(e.target.value)}
-          placeholder={transcript || (attachedFile ? "अब संलग्न मीडिया के बारे में पूछें..." : "Sher Singh से कुछ पूछें...")}
-          className="flex-1 bg-card/80 backdrop-blur-sm border-accent/30 focus-visible:ring-accent"
-          disabled={isProcessing}
-        />
-        <Button type="submit" size="icon" disabled={(!textInput && !attachedFile) || isProcessing}>
-          <Send className="h-4 w-4"/>
-          <span className="sr-only">Send</span>
-        </Button>
-      </form>
+      <div className="w-full flex items-center gap-2">
+        {/* Text input and file attachment removed for voice-only experience */}
+      </div>
     );
   }
 
