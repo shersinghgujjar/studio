@@ -761,97 +761,83 @@ export default function IronAssistantPage() {
   const showWelcomeEmoji = messages.length <= 1;
 
   return (
-    <div className="flex flex-col items-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
-      <div className="absolute top-8 text-center px-4">
-        <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
-         <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isAwake ? 'सुन रहा हूँ...' : (isListening ? 'चिकू बोलो...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें')))}</p>
-      </div>
-      
-      {messages.length > 1 && (
-        <Button 
-          variant="outline" 
-          size="icon" 
-          className="absolute top-8 right-4 z-10 bg-card/80"
-          onClick={handleClearMessages}
-        >
-          <Trash2 className="h-4 w-4" />
-          <span className="sr-only">Clear Chat</span>
-        </Button>
-      )}
-
-      <div className="w-full flex-1 max-w-2xl flex flex-col justify-end pb-40 pt-28">
-        {showWelcomeEmoji && (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-9xl animate-in fade-in-50 duration-500">
-              😊
-            </div>
-          </div>
-        )}
-        {!showWelcomeEmoji && (
-          <ScrollArea className="flex-1 w-full">
-              <div className="space-y-6 pr-4">
-                  {messages.map((message) => (
-                      <div key={message.id} className={cn("flex items-end gap-3", message.type === 'user' && "justify-end")}>
-                          {message.type !== 'user' && (
-                              <Avatar className="h-10 w-10">
-                                <AvatarImage src="/sher-singh-avatar.png" alt="Sher Singh" />
-                                <AvatarFallback>SS</AvatarFallback>
-                              </Avatar>
-                          )}
-                          <div className={cn("rounded-lg p-3 max-w-sm md:max-w-md", 
-                              message.type === 'user' ? "bg-primary text-primary-foreground" : "bg-card/80 backdrop-blur-sm border border-accent/30"
-                          )}>
-                              {message.type === 'image' && <Image src={message.content} alt="Captured image" width={300} height={225} className="rounded-md" />}
-                              {message.type === 'video' && message.content && <video src={message.content} controls className="w-full rounded-md" />}
-                              {message.type !== 'image' && message.type !== 'video' && <p className="text-base">{message.content}</p>}
-                               {message.imageUrl && <Image src={message.imageUrl} alt="Assistant generated image" width={300} height={225} className="rounded-md mt-2" />}
-                               {message.videoUrl && <video src={message.videoUrl} controls className="w-full rounded-md mt-2" />}
-                               {message.isLoadingVideo && (
-                                <div className="flex items-center gap-2 mt-2">
-                                  <LoaderCircle className="w-5 h-5 animate-spin" />
-                                  <p>Generating video...</p>
-                                </div>
-                               )}
-                          </div>
-                           {message.type === 'user' && (
-                              <Avatar className="h-10 w-10">
-                                <AvatarFallback>You</AvatarFallback>
-                              </Avatar>
-                          )}
-                      </div>
-                  ))}
-                  {renderMainContent()}
-                  <div ref={messagesEndRef} />
-              </div>
-          </ScrollArea>
-        )}
-      </div>
-
-      <div className="absolute bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-sm">
-        <div className="flex flex-col items-center">
-          {(!showCamera && !showVideoRecorder) && (
-            <div
-              className={cn(
-                "relative flex items-center justify-center w-36 h-36 rounded-full transition-all duration-300 ease-in-out mb-4 bg-card/50 border-4 border-accent/30",
-                isListening || isRecording ? "bg-accent/20" : "bg-primary/10",
-              )}
+    <div className="flex flex-col items-center w-full min-h-screen bg-background text-foreground p-4">
+      <div className="fixed top-0 left-0 right-0 z-10 p-4 bg-background/80 backdrop-blur-sm">
+        <div className="text-center max-w-2xl mx-auto">
+            <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
+            <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isAwake ? 'सुन रहा हूँ...' : (isListening ? 'चिकू बोलो...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें')))}</p>
+        </div>
+        {messages.length > 1 && (
+            <Button 
+            variant="outline" 
+            size="icon" 
+            className="absolute top-1/2 -translate-y-1/2 right-4 z-20 bg-card/80"
+            onClick={handleClearMessages}
             >
-              <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording || isAwake) && "animate-pulse-glow")}></div>
-              <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
-              {getIndicatorIcon()}
+            <Trash2 className="h-4 w-4" />
+            <span className="sr-only">Clear Chat</span>
+            </Button>
+        )}
+      </div>
+
+      <div className="w-full max-w-2xl flex-1 flex flex-col pt-32 pb-4">
+        <ScrollArea className="flex-1 w-full pr-4 -mr-4">
+            <div className="space-y-6">
+                {messages.map((message) => (
+                    <div key={message.id} className={cn("flex items-end gap-3", message.type === 'user' && "justify-end")}>
+                        {message.type !== 'user' && (
+                            <Avatar className="h-10 w-10">
+                            <AvatarImage src="/sher-singh-avatar.png" alt="Sher Singh" />
+                            <AvatarFallback>SS</AvatarFallback>
+                            </Avatar>
+                        )}
+                        <div className={cn("rounded-lg p-3 max-w-sm md:max-w-md", 
+                            message.type === 'user' ? "bg-primary text-primary-foreground" : "bg-card/80 backdrop-blur-sm border border-accent/30"
+                        )}>
+                            {message.type === 'image' && <Image src={message.content} alt="Captured image" width={300} height={225} className="rounded-md" />}
+                            {message.type === 'video' && message.content && <video src={message.content} controls className="w-full rounded-md" />}
+                            {message.type !== 'image' && message.type !== 'video' && <p className="text-base">{message.content}</p>}
+                                {message.imageUrl && <Image src={message.imageUrl} alt="Assistant generated image" width={300} height={225} className="rounded-md mt-2" />}
+                                {message.videoUrl && <video src={message.videoUrl} controls className="w-full rounded-md mt-2" />}
+                                {message.isLoadingVideo && (
+                                <div className="flex items-center gap-2 mt-2">
+                                    <LoaderCircle className="w-5 h-5 animate-spin" />
+                                    <p>Generating video...</p>
+                                </div>
+                                )}
+                        </div>
+                            {message.type === 'user' && (
+                            <Avatar className="h-10 w-10">
+                                <AvatarFallback>You</AvatarFallback>
+                            </Avatar>
+                        )}
+                    </div>
+                ))}
+                {renderMainContent()}
+                <div ref={messagesEndRef} />
             </div>
-          )}
-          
-          <div className="w-full max-w-2xl flex flex-col items-center text-center px-4 gap-4">
-             {renderBottomControls()}
-          </div>
+        </ScrollArea>
+
+        <div className="w-full flex-shrink-0 pt-4">
+            <div className="flex flex-col items-center gap-4">
+                {(!showCamera && !showVideoRecorder) && (
+                    <div
+                        className={cn(
+                        "relative flex items-center justify-center w-28 h-28 rounded-full transition-all duration-300 ease-in-out bg-card/50 border-4 border-accent/30",
+                        isListening || isRecording ? "bg-accent/20" : "bg-primary/10",
+                        )}
+                    >
+                        <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording || isAwake) && "animate-pulse-glow")}></div>
+                        <div className="absolute inset-1 rounded-full border-2 border-accent/50"></div>
+                        <div className='w-20 h-20 md:w-24 md:h-24'>
+                        {getIndicatorIcon()}
+                        </div>
+                    </div>
+                )}
+                {renderBottomControls()}
+            </div>
         </div>
       </div>
     </div>
   );
 }
-
-    
-    
-
-    
