@@ -47,6 +47,8 @@ export default function IronAssistantPage() {
   const [attachedFile, setAttachedFile] = useState<{dataUri: string, type: 'image' | 'video'} | null>(null);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [currentCamera, setCurrentCamera] = useState<string>('user');
+  const [isAwake, setIsAwake] = useState(false);
+
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -166,9 +168,9 @@ export default function IronAssistantPage() {
           msg.id === messageId ? { ...msg, content: text } : msg
         )
       );
-       if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
-          startListening();
-        }
+      if (!isProcessingRef.current && !showCamera && !showVideoRecorder) {
+        startListening();
+      }
     };
   
     window.speechSynthesis.cancel();
@@ -425,11 +427,13 @@ export default function IronAssistantPage() {
       const errorMessage = "क्षमा करें, मुझे उस कमांड में समस्या हुई।";
       typeAndSpeak(errorMessage, 'hi-IN');
     } finally {
+      setIsAwake(false);
       const interpreted = await interpretVoiceCommand({ voiceCommand: command });
       if (!['open_camera', 'open_video_recorder', 'start_video_recording', 'take_photo'].includes(interpreted.intent)) {
           setIsProcessing(false);
           setTranscript('');
       }
+      startListening();
     }
   };
 
@@ -461,18 +465,21 @@ export default function IronAssistantPage() {
     if (!SpeechRecognition || recognitionRef.current) return;
 
     const recognition = new SpeechRecognition() as CustomSpeechRecognition;
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
     
     recognition.onstart = () => {
       setIsListening(true);
-      if (!isProcessingRef.current) {
+       if (isAwake) {
         setFeedback("सुन रहा हूँ...");
+      } else if (!isProcessingRef.current) {
+        setFeedback("चिकू बोलो...");
       }
     };
 
     recognition.onend = () => {
       setIsListening(false);
+      // Continuous listening
       if (!isProcessingRef.current && !showCamera && !showVideoRecorder && !window.speechSynthesis.speaking) {
          startListening();
       }
@@ -499,11 +506,23 @@ export default function IronAssistantPage() {
         .map(result => result.transcript)
         .join('');
       
-      if (event.results[event.results.length - 1].isFinal) {
-        setTranscript('');
-        await processCommand(finalTranscript.trim());
+      const lastResult = event.results[event.results.length - 1];
+      const lastTranscript = lastResult[0].transcript.trim().toLowerCase();
+
+      if (isAwake) {
+        if (lastResult.isFinal) {
+          setTranscript('');
+          setIsAwake(false);
+          await processCommand(lastTranscript);
+        } else {
+          setTranscript(finalTranscript);
+        }
       } else {
-        setTranscript(finalTranscript);
+        if (lastTranscript.includes('chiku') || lastTranscript.includes('chikoo') || lastTranscript.includes('चीकू')) {
+            setIsAwake(true);
+            typeAndSpeak("जी बॉस?", 'hi-IN');
+            setTranscript('');
+        }
       }
     };
     
@@ -600,7 +619,7 @@ export default function IronAssistantPage() {
     if (micPermission === 'denied') return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
     if (isProcessing) return <LoaderCircle className="w-20 h-20 md:w-24 md:h-24 text-accent animate-spin" />;
     if (isRecording) return <CircleDot className="w-20 h-20 md:w-24 md:h-24 text-red-500 animate-pulse" />;
-    if (isListening) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
+    if (isListening || isAwake) return <Mic className="w-20 h-20 md:w-24 md:h-24 text-accent" />;
     return <MicOff className="w-20 h-20 md:w-24 md:h-24 text-accent/70" />;
   };
   
@@ -665,9 +684,31 @@ export default function IronAssistantPage() {
     }
 
     return (
-      <div className="w-full flex items-center gap-2">
-        {/* Text input and file attachment removed for voice-only experience */}
-      </div>
+       <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
+        <Button type="button" size="icon" variant="outline" className="bg-card/80" onClick={() => fileInputRef.current?.click()}>
+            <Paperclip className="h-5 w-5" />
+            <span className="sr-only">Attach file</span>
+        </Button>
+        <Input 
+            ref={fileInputRef}
+            type="file" 
+            className="hidden" 
+            onChange={handleFileChange} 
+            accept="image/*,video/*"
+        />
+        <Input 
+            type="text" 
+            placeholder={isListening ? (isAwake ? "मैं सुन रहा हूँ..." : "चिकू बोलो...") : "बोलने के लिए माइक पर क्लिक करें..."}
+            value={textInput || transcript} 
+            onChange={(e) => setTextInput(e.target.value)} 
+            className="flex-1 bg-card/80"
+            disabled={isProcessing}
+        />
+        <Button type="submit" size="icon" disabled={isProcessing || (!textInput && !attachedFile && !transcript)}>
+            <Send className="h-5 w-5" />
+            <span className="sr-only">Send</span>
+        </Button>
+       </form>
     );
   }
 
@@ -723,7 +764,7 @@ export default function IronAssistantPage() {
     <div className="flex flex-col items-center w-full min-h-screen bg-background text-foreground p-4 overflow-hidden">
       <div className="absolute top-8 text-center px-4">
         <h1 className="text-4xl md:text-5xl font-bold text-accent font-headline">Sher Singh</h1>
-        <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isListening ? 'सुन रहा हूँ...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें'))}</p>
+         <p className="text-lg text-foreground/80 mt-2">{isProcessing ? 'सोच रहा हूँ...' : (isAwake ? 'सुन रहा हूँ...' : (isListening ? 'चिकू बोलो...' : (isRecording ? 'रिकॉर्डिंग...' : 'शुरू करने के लिए बोलें')))}</p>
       </div>
       
       {messages.length > 1 && (
@@ -795,7 +836,7 @@ export default function IronAssistantPage() {
                 isListening || isRecording ? "bg-accent/20" : "bg-primary/10",
               )}
             >
-              <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording) && "animate-pulse-glow")}></div>
+              <div className={cn("absolute inset-0 rounded-full", (isListening || isRecording || isAwake) && "animate-pulse-glow")}></div>
               <div className="absolute inset-2 rounded-full border-2 border-accent/50"></div>
               {getIndicatorIcon()}
             </div>
@@ -811,4 +852,6 @@ export default function IronAssistantPage() {
 }
 
     
+    
+
     
