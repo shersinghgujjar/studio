@@ -55,6 +55,9 @@ Educational Intents:
 - "generate_questions": User wants practice questions or a test paper. Ex: "Generate 5 questions on the topic of genetics", "Create a test paper for a 10th-grade physics exam".
 
 Here are some examples:
+- User command: "open play store" -> intent: "open_website", action: "open play store", url: "https://play.google.com"
+- User command: "open messages" -> intent: "open_website", action: "open messages", url: "https://messages.google.com"
+- User command: "open calendar" -> intent: "open_website", action: "open calendar", url: "https://calendar.google.com"
 - User command: "open chat gpt" -> intent: "open_website", action: "open chat gpt", url: "https://chat.openai.com"
 - User command: "open build ai" -> intent: "open_website", action: "open build ai", url: "https://www.buildai.so"
 - User command: "open meta ai" -> intent: "open_website", action: "open meta ai", url: "https://meta.ai"
