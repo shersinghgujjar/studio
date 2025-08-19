@@ -46,10 +46,6 @@ If the user wants to create a painting, drawing, artwork, or 3D model, the inten
 If the user asks for the answer to be written on paper, A4, or as a document, the intent is 'generate_document_answer'.
 If the user asks to translate text, the intent is 'translate_text'. Extract the text to translate and the target language.
 
-If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field. If a TLD like .com is missing, add it.
-
-If the intent is 'call', and a phone number is present, extract it into the 'phoneNumber' field.
-
 Educational Intents:
 - "create_study_video": User wants to create a video about a study topic. Ex: "Make a video about photosynthesis", "Create a video explaining the pythagorean theorem".
 - "solve_problem": User wants to solve an equation, numerical, or any academic problem. Ex: "Solve x^2 - 4 = 0", "Explain the chemical reaction between H2 and O2", "What is the capital of France?".
