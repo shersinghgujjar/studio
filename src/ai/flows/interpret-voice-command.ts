@@ -68,6 +68,7 @@ Here are some examples:
 - User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com", url: "https://www.google.com"
 - User command: "open google" -> intent: "open_website", action: "open google", url: "https://www.google.com"
 - User command: "open facebook" -> intent: "open_website", action: "open facebook", url: "https://www.facebook.com"
+- User command: "open spotify" -> intent: "open_website", action: "open spotify", url: "https://open.spotify.com"
 - User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com", url: "https://firebase.google.com"
 - User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com", url: "https://www.youtube.com"
 - User command: "open youtube" -> intent: "open_youtube", action: "open youtube"
