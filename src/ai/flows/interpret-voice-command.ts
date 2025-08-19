@@ -55,6 +55,13 @@ Educational Intents:
 - "generate_questions": User wants practice questions or a test paper. Ex: "Generate 5 questions on the topic of genetics", "Create a test paper for a 10th-grade physics exam".
 
 Here are some examples:
+- User command: "FM radio" -> intent: "search", action: "FM radio"
+- User command: "open GPay" -> intent: "open_website", action: "open GPay", url: "https://pay.google.com"
+- User command: "open PhonePe" -> intent: "open_website", action: "open PhonePe", url: "https://www.phonepe.com"
+- User command: "open Paytm" -> intent: "open_website", action: "open Paytm", url: "https://paytm.com"
+- User command: "open FamPay" -> intent: "open_website", action: "open FamPay", url: "https://www.fampay.in"
+- User command: "open UPI" -> intent: "search", action: "UPI"
+- User command: "open PayPal" -> intent: "open_website", action: "open PayPal", url: "https://www.paypal.com"
 - User command: "open compass" -> intent: "search", action: "online compass"
 - User command: "open contacts" -> intent: "open_website", action: "open contacts", url: "https://contacts.google.com"
 - User command: "open file manager" -> intent: "open_website", action: "open file manager", url: "https://drive.google.com"
