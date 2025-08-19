@@ -502,7 +502,7 @@ export default function IronAssistantPage() {
   const handleTranslate = async () => {
     if (translateText && translateLanguage) {
       setIsTranslateOpen(false);
-      await processCommand('', { textToTranslate, targetLanguage: translateLanguage });
+      await processCommand('', { textToTranslate: translateText, targetLanguage: translateLanguage });
       setTranslateText('');
       setTranslateLanguage('');
     }
@@ -934,3 +934,5 @@ export default function IronAssistantPage() {
     </>
   );
 }
+
+    
