@@ -99,12 +99,40 @@ export default function IronAssistantPage() {
         if (messages.length === 1 && messages[0].content.includes("नमस्ते बॉस")) {
             return;
         }
-        localStorage.setItem('chatHistory', JSON.stringify(messages));
+        // Create a lighter version of messages to save, excluding large data URIs from content of media messages.
+        const messagesToSave = messages.map(msg => {
+          if (msg.type === 'image' && msg.content.startsWith('data:image')) {
+            return { ...msg, content: '[Image]' };
+          }
+          if (msg.type === 'video' && msg.content.startsWith('data:video') || msg.content.startsWith('blob:')) {
+            return { ...msg, content: '[Video]' };
+          }
+          if (msg.imageUrl) {
+            // Don't save generated imageUrl
+            const { imageUrl, ...rest } = msg;
+            return rest;
+          }
+           if (msg.videoUrl) {
+            // Don't save generated videoUrl
+            const { videoUrl, ...rest } = msg;
+            return rest;
+          }
+          return msg;
+        });
+
+        localStorage.setItem('chatHistory', JSON.stringify(messagesToSave));
       } catch (error) {
         console.error("Could not save chat history:", error);
+        if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+             toast({
+                variant: 'destructive',
+                title: 'Storage Full',
+                description: 'Chat history is too large to save. Older messages will not be saved.',
+            });
+        }
       }
     }
-  }, [messages]);
+  }, [messages, toast]);
 
   const startListening = () => {
     if (recognitionRef.current && !isListening) {
@@ -768,8 +796,8 @@ export default function IronAssistantPage() {
                         <div className={cn("rounded-lg p-3 max-w-sm md:max-w-md", 
                             message.type === 'user' ? "bg-primary text-primary-foreground" : "bg-card/80 backdrop-blur-sm border border-accent/30"
                         )}>
-                            {message.type === 'image' && <Image src={message.content} alt="Captured image" width={300} height={225} className="rounded-md" />}
-                            {message.type === 'video' && message.content && <video src={message.content} controls className="w-full rounded-md" />}
+                            {message.type === 'image' && message.content.startsWith('data:image') && <Image src={message.content} alt="Captured image" width={300} height={225} className="rounded-md" />}
+                            {message.type === 'video' && message.content && (message.content.startsWith('data:video') || message.content.startsWith('blob:')) && <video src={message.content} controls className="w-full rounded-md" />}
                             {message.type !== 'image' && message.type !== 'video' && <p className="text-base">{message.content}</p>}
                                 {message.imageUrl && <Image src={message.imageUrl} alt="Assistant generated image" width={300} height={225} className="rounded-md mt-2" />}
                                 {message.videoUrl && <video src={message.videoUrl} controls className="w-full rounded-md mt-2" />}
@@ -816,5 +844,3 @@ export default function IronAssistantPage() {
     </div>
   );
 }
-
-    
