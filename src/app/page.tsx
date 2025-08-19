@@ -478,6 +478,10 @@ export default function IronAssistantPage() {
         window.open('https://web.whatsapp.com/', '_blank');
         const result = await executePhoneAction(baseActionPayload);
         typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
+      } else if (interpreted.intent === 'open_app' && interpreted.appName === 'Chrome') {
+          window.open('https://www.google.com', '_blank');
+          const result = await executePhoneAction(baseActionPayload);
+          typeAndSpeak(result.executionResult, result.responseLanguage, { imageUrl: result.imageUrl });
       } else if (interpreted.intent === 'call' && interpreted.phoneNumber) {
         window.open(`tel:${interpreted.phoneNumber}`);
         const result = await executePhoneAction(baseActionPayload);
@@ -788,7 +792,7 @@ export default function IronAssistantPage() {
                                 <SelectItem value="fr-FR">French</SelectItem>
                                 <SelectItem value="de-DE">German</SelectItem>
                                 <SelectItem value="ja-JP">Japanese</SelectItem>
-                                <SelectItem value="pt-BR">Portuguese</SelectItem>
+                                <SelectItem value="pt-BR">Portuguese (BR)</SelectItem>
                                 <SelectItem value="ru-RU">Russian</SelectItem>
                                 <SelectItem value="zh-CN">Chinese (Simplified)</SelectItem>
                                 <SelectItem value="ar-SA">Arabic</SelectItem>
@@ -801,6 +805,15 @@ export default function IronAssistantPage() {
                                 <SelectItem value="id-ID">Indonesian</SelectItem>
                                 <SelectItem value="vi-VN">Vietnamese</SelectItem>
                                 <SelectItem value="th-TH">Thai</SelectItem>
+                                <SelectItem value="el-GR">Greek</SelectItem>
+                                <SelectItem value="he-IL">Hebrew</SelectItem>
+                                <SelectItem value="da-DK">Danish</SelectItem>
+                                <SelectItem value="fi-FI">Finnish</SelectItem>
+                                <SelectItem value="no-NO">Norwegian</SelectItem>
+                                <SelectItem value="hu-HU">Hungarian</SelectItem>
+                                <SelectItem value="cs-CZ">Czech</SelectItem>
+                                <SelectItem value="ro-RO">Romanian</SelectItem>
+                                <SelectItem value="sk-SK">Slovak</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -924,6 +937,15 @@ export default function IronAssistantPage() {
                     <SelectItem value="Indonesian">Indonesian</SelectItem>
                     <SelectItem value="Vietnamese">Vietnamese</SelectItem>
                     <SelectItem value="Thai">Thai</SelectItem>
+                    <SelectItem value="Greek">Greek</SelectItem>
+                    <SelectItem value="Hebrew">Hebrew</SelectItem>
+                    <SelectItem value="Danish">Danish</SelectItem>
+                    <SelectItem value="Finnish">Finnish</SelectItem>
+                    <SelectItem value="Norwegian">Norwegian</SelectItem>
+                    <SelectItem value="Hungarian">Hungarian</SelectItem>
+                    <SelectItem value="Czech">Czech</SelectItem>
+                    <SelectItem value="Romanian">Romanian</SelectItem>
+                    <SelectItem value="Slovak">Slovak</SelectItem>
                   </SelectContent>
               </Select>
             </div>

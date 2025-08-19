@@ -23,6 +23,7 @@ const InterpretVoiceCommandOutputSchema = z.object({
   intent: z.string().describe('The interpreted intent of the voice command. Examples: "create_art", "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "stop_video_recording", "open_video_recorder", "analyze_media", "close_tab", "switch_camera_front", "switch_camera_back", "create_study_video", "solve_problem", "make_notes", "analyze_topic", "generate_questions", "generate_document_answer", "translate_text".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.'),
+  appName: z.string().optional().describe('If the intent is "open_app", this is the name of the app to open. Example: "Chrome"'),
   phoneNumber: z.string().optional().describe('If the intent is "call", this should be the phone number to dial. Example: "1234567890". Otherwise, this should be omitted.'),
   textToTranslate: z.string().optional().describe('If the intent is "translate_text", this is the text to be translated.'),
   targetLanguage: z.string().optional().describe('If the intent is "translate_text", this is the target language for the translation (e.g., "Spanish", "French", "Japanese").')
@@ -65,12 +66,15 @@ Here are some examples:
 - User command: "Create a 3D model of a futuristic city" -> intent: "create_art", action: "Create a 3D model of a futuristic city"
 - User command: "एक महल की पेंटिंग बनाओ" -> intent: "create_art", action: "एक महल की पेंटिंग बनाओ"
 - User command: "Can you open google.com for me?" -> intent: "open_website", action: "open google.com", url: "https://www.google.com"
+- User command: "open google" -> intent: "open_website", action: "open google", url: "https://www.google.com"
+- User command: "open facebook" -> intent: "open_website", action: "open facebook", url: "https://www.facebook.com"
 - User command: "go to firebase.google.com" -> intent: "open_website", action: "open firebase.google.com", url: "https://firebase.google.com"
 - User command: "open youtube.com" -> intent: "open_website", action: "open youtube.com", url: "https://www.youtube.com"
 - User command: "open youtube" -> intent: "open_youtube", action: "open youtube"
 - User command: "open any website" -> intent: "search", action: "open any website"
-- User command: "Launch Chrome" -> intent: "open_app", action: "Launch Chrome"
-- User command: "abre Chrome" -> intent: "open_app", action: "abre Chrome"
+- User command: "Launch Chrome" -> intent: "open_app", action: "Launch Chrome", appName: "Chrome"
+- User command: "open Chrome" -> intent: "open_app", action: "open Chrome", appName: "Chrome"
+- User command: "abre Chrome" -> intent: "open_app", action: "abre Chrome", appName: "Chrome"
 - User command: "open YouTube" -> intent: "open_youtube", action: "open YouTube"
 - User command: "start youtube" -> intent: "open_youtube", action: "start youtube"
 - User command: "यूट्यूब खोलो" -> intent: "open_youtube", action: "यूट्यूब खोलो"
