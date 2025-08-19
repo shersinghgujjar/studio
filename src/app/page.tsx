@@ -788,6 +788,19 @@ export default function IronAssistantPage() {
                                 <SelectItem value="fr-FR">French</SelectItem>
                                 <SelectItem value="de-DE">German</SelectItem>
                                 <SelectItem value="ja-JP">Japanese</SelectItem>
+                                <SelectItem value="pt-BR">Portuguese</SelectItem>
+                                <SelectItem value="ru-RU">Russian</SelectItem>
+                                <SelectItem value="zh-CN">Chinese (Simplified)</SelectItem>
+                                <SelectItem value="ar-SA">Arabic</SelectItem>
+                                <SelectItem value="it-IT">Italian</SelectItem>
+                                <SelectItem value="ko-KR">Korean</SelectItem>
+                                <SelectItem value="nl-NL">Dutch</SelectItem>
+                                <SelectItem value="tr-TR">Turkish</SelectItem>
+                                <SelectItem value="pl-PL">Polish</SelectItem>
+                                <SelectItem value="sv-SE">Swedish</SelectItem>
+                                <SelectItem value="id-ID">Indonesian</SelectItem>
+                                <SelectItem value="vi-VN">Vietnamese</SelectItem>
+                                <SelectItem value="th-TH">Thai</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -893,12 +906,24 @@ export default function IronAssistantPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="English">English</SelectItem>
+                    <SelectItem value="Hindi">Hindi</SelectItem>
                     <SelectItem value="Spanish">Spanish</SelectItem>
                     <SelectItem value="French">French</SelectItem>
                     <SelectItem value="German">German</SelectItem>
                     <SelectItem value="Japanese">Japanese</SelectItem>
+                    <SelectItem value="Portuguese">Portuguese</SelectItem>
                     <SelectItem value="Russian">Russian</SelectItem>
-                    <SelectItem value="Hindi">Hindi</SelectItem>
+                    <SelectItem value="Chinese (Simplified)">Chinese (Simplified)</SelectItem>
+                    <SelectItem value="Arabic">Arabic</SelectItem>
+                    <SelectItem value="Italian">Italian</SelectItem>
+                    <SelectItem value="Korean">Korean</SelectItem>
+                    <SelectItem value="Dutch">Dutch</SelectItem>
+                    <SelectItem value="Turkish">Turkish</SelectItem>
+                    <SelectItem value="Polish">Polish</SelectItem>
+                    <SelectItem value="Swedish">Swedish</SelectItem>
+                    <SelectItem value="Indonesian">Indonesian</SelectItem>
+                    <SelectItem value="Vietnamese">Vietnamese</SelectItem>
+                    <SelectItem value="Thai">Thai</SelectItem>
                   </SelectContent>
               </Select>
             </div>
