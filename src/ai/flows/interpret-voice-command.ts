@@ -20,7 +20,7 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "create_art", "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "stop_video_recording", "open_video_recorder", "analyze_media", "close_tab", "switch_camera_front", "switch_camera_back", "create_study_video", "solve_problem", "make_notes", "analyze_topic", "generate_questions", "generate_document_answer", "get_ncert_notes".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "create_art", "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "stop_video_recording", "open_video_recorder", "analyze_media", "close_tab", "switch_camera_front", "switch_camera_back", "create_study_video", "solve_problem", "make_notes", "analyze_topic", "generate_questions", "generate_document_answer".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.'),
   phoneNumber: z.string().optional().describe('If the intent is "call", this should be the phone number to dial. Example: "1234567890". Otherwise, this should be omitted.')
@@ -42,7 +42,6 @@ You will receive a voice command from the user and interpret it to determine the
 If the user wants to analyze a photo or video, the intent should be 'analyze_media'.
 If the user wants to create a painting, drawing, artwork, or 3D model, the intent should be 'create_art'.
 If the user asks for the answer to be written on paper, A4, or as a document, the intent is 'generate_document_answer'.
-If the user asks for NCERT notes or books, the intent should be 'get_ncert_notes'.
 
 If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field. If a TLD like .com is missing, add it.
 
@@ -54,7 +53,6 @@ Educational Intents:
 - "make_notes": User wants notes on a topic. Ex: "Make notes on the Mughal Empire", "Summarize the chapter on electricity".
 - "analyze_topic": User wants analysis of a topic for an exam. Ex: "Analyze the importance of the French Revolution for the civil service exam".
 - "generate_questions": User wants practice questions or a test paper. Ex: "Generate 5 questions on the topic of genetics", "Create a test paper for a 10th-grade physics exam".
-- "get_ncert_notes": User wants notes or information from NCERT books. Ex: "Give me notes for NCERT class 10 history", "Provide the NCERT book for class 12 chemistry".
 
 Here are some examples:
 - User command: "what is in this picture?" -> intent: "analyze_media", action: "what is in this picture?"
@@ -62,8 +60,6 @@ Here are some examples:
 - User command: "इस फोटो में क्या है?" -> intent: "analyze_media", action: "इस फोटो में क्या है?"
 - User command: "Write the answer on A4 paper" -> intent: "generate_document_answer", action: "Write the answer on A4 paper"
 - User command: "Give me the answer in a document" -> intent: "generate_document_answer", action: "Give me the answer in a document"
-- User command: "Provide NCERT notes for class 10 science" -> intent: "get_ncert_notes", action: "Provide NCERT notes for class 10 science"
-- User command: "NCERT के नोट्स दो" -> intent: "get_ncert_notes", action: "NCERT के नोट्स दो"
 - User command: "Make a painting of a dragon." -> intent: "create_art", action: "Make a painting of a dragon."
 - User command: "Create a 3D model of a futuristic city" -> intent: "create_art", action: "Create a 3D model of a futuristic city"
 - User command: "एक महल की पेंटिंग बनाओ" -> intent: "create_art", action: "एक महल की पेंटिंग बनाओ"
