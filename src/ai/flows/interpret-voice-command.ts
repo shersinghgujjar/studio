@@ -20,10 +20,12 @@ const InterpretVoiceCommandInputSchema = z.object({
 export type InterpretVoiceCommandInput = z.infer<typeof InterpretVoiceCommandInputSchema>;
 
 const InterpretVoiceCommandOutputSchema = z.object({
-  intent: z.string().describe('The interpreted intent of the voice command. Examples: "create_art", "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "stop_video_recording", "open_video_recorder", "analyze_media", "close_tab", "switch_camera_front", "switch_camera_back", "create_study_video", "solve_problem", "make_notes", "analyze_topic", "generate_questions", "generate_document_answer".'),
+  intent: z.string().describe('The interpreted intent of the voice command. Examples: "create_art", "open_website", "open_youtube", "open_whatsapp", "open_dialer", "open_app", "search", "call", "text", "whatsapp_message", "open_settings", "emergency_call", "open_camera", "take_photo", "start_video_recording", "stop_video_recording", "open_video_recorder", "analyze_media", "close_tab", "switch_camera_front", "switch_camera_back", "create_study_video", "solve_problem", "make_notes", "analyze_topic", "generate_questions", "generate_document_answer", "translate_text".'),
   action: z.string().describe('The user command, which will be used to generate a response. This should generally be the original command from the user to preserve the language.'),
   url: z.string().optional().describe('If the intent is "open_website", this should be the full URL to open. Example: "https://www.google.com". Otherwise, this should be omitted.'),
-  phoneNumber: z.string().optional().describe('If the intent is "call", this should be the phone number to dial. Example: "1234567890". Otherwise, this should be omitted.')
+  phoneNumber: z.string().optional().describe('If the intent is "call", this should be the phone number to dial. Example: "1234567890". Otherwise, this should be omitted.'),
+  textToTranslate: z.string().optional().describe('If the intent is "translate_text", this is the text to be translated.'),
+  targetLanguage: z.string().optional().describe('If the intent is "translate_text", this is the target language for the translation (e.g., "Spanish", "French", "Japanese").')
 });
 export type InterpretVoiceCommandOutput = z.infer<typeof InterpretVoiceCommandOutputSchema>;
 
@@ -42,6 +44,7 @@ You will receive a voice command from the user and interpret it to determine the
 If the user wants to analyze a photo or video, the intent should be 'analyze_media'.
 If the user wants to create a painting, drawing, artwork, or 3D model, the intent should be 'create_art'.
 If the user asks for the answer to be written on paper, A4, or as a document, the intent is 'generate_document_answer'.
+If the user asks to translate text, the intent is 'translate_text'. Extract the text to translate and the target language.
 
 If the intent is 'open_website', you MUST extract the full URL, including 'https://', and place it in the 'url' field. If a TLD like .com is missing, add it.
 
@@ -55,6 +58,8 @@ Educational Intents:
 - "generate_questions": User wants practice questions or a test paper. Ex: "Generate 5 questions on the topic of genetics", "Create a test paper for a 10th-grade physics exam".
 
 Here are some examples:
+- User command: "translate hello to Spanish" -> intent: "translate_text", action: "translate hello to Spanish", textToTranslate: "hello", targetLanguage: "Spanish"
+- User command: "how do you say 'how are you' in Japanese" -> intent: "translate_text", action: "how do you say 'how are you' in Japanese", textToTranslate: "how are you", targetLanguage: "Japanese"
 - User command: "what is in this picture?" -> intent: "analyze_media", action: "what is in this picture?"
 - User command: "summarize this video" -> intent: "analyze_media", action: "summarize this video"
 - User command: "इस फोटो में क्या है?" -> intent: "analyze_media", action: "इस फोटो में क्या है?"

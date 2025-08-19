@@ -13,10 +13,13 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { generateImage } from './generate-image';
 import { generateVideo } from './generate-video';
+import { translateText } from './translate-text';
 
 const ExecutePhoneActionInputSchema = z.object({
   voiceCommand: z.string().describe('The interpreted voice command to execute.'),
   intent: z.string().describe('The user\'s intent.'),
+  textToTranslate: z.string().optional().describe('The text to translate.'),
+  targetLanguage: z.string().optional().describe('The target language for translation.'),
 });
 export type ExecutePhoneActionInput = z.infer<typeof ExecutePhoneActionInputSchema>;
 
@@ -87,6 +90,18 @@ const executePhoneActionFlow = ai.defineFlow(
     outputSchema: ExecutePhoneActionOutputSchema,
   },
   async input => {
+
+    if (input.intent === 'translate_text' && input.textToTranslate && input.targetLanguage) {
+      const translationResult = await translateText({
+        text: input.textToTranslate,
+        targetLanguage: input.targetLanguage,
+      });
+      return {
+        executionResult: translationResult.translatedText,
+        responseLanguage: translationResult.languageCode,
+      };
+    }
+
     const {output} = await prompt(input);
 
     if (!output) {

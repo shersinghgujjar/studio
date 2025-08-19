@@ -2,7 +2,7 @@
       'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip, RefreshCw } from 'lucide-react';
+import { Mic, MicOff, LoaderCircle, Camera, Video, Square, CircleDot, Send, Trash2, AlertTriangle, Paperclip, RefreshCw, Languages } from 'lucide-react';
 import { interpretVoiceCommand } from '@/ai/flows/interpret-voice-command';
 import { executePhoneAction } from '@/ai/flows/execute-phone-action';
 import { analyzeMedia, AnalyzeMediaInput } from '@/ai/flows/analyze-media';
@@ -15,6 +15,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 interface Message {
@@ -46,7 +50,9 @@ export default function IronAssistantPage() {
   const [attachedFile, setAttachedFile] = useState<{dataUri: string, type: 'image' | 'video'} | null>(null);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [currentCamera, setCurrentCamera] = useState<string>('user');
-
+  const [isTranslateOpen, setIsTranslateOpen] = useState(false);
+  const [translateText, setTranslateText] = useState('');
+  const [translateLanguage, setTranslateLanguage] = useState('');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -357,8 +363,8 @@ export default function IronAssistantPage() {
     }
   };
 
-  const processCommand = async (command: string) => {
-    if (!command || isProcessingRef.current) return;
+  const processCommand = async (command: string, options: { textToTranslate?: string; targetLanguage?: string; } = {}) => {
+    if (!command && !options.textToTranslate || isProcessingRef.current) return;
     
     stopListening();
     setIsProcessing(true);
@@ -367,7 +373,10 @@ export default function IronAssistantPage() {
     if (attachedFile) {
       addMessage(attachedFile.type, attachedFile.dataUri);
     }
-    addMessage('user', command);
+    // Don't add a user message if it's just a translation request from the dialog
+    if (command) {
+        addMessage('user', command);
+    }
     
     const fileToAnalyze = attachedFile;
     setAttachedFile(null);
@@ -383,6 +392,23 @@ export default function IronAssistantPage() {
         };
         const result = await analyzeMedia(analyzeInput);
         typeAndSpeak(result.analysis, 'hi-IN');
+      } else if (interpreted.intent === 'translate_text' && interpreted.textToTranslate && interpreted.targetLanguage) {
+        const result = await executePhoneAction({
+          voiceCommand: interpreted.action,
+          intent: interpreted.intent,
+          textToTranslate: interpreted.textToTranslate,
+          targetLanguage: interpreted.targetLanguage,
+        });
+        typeAndSpeak(result.executionResult, result.responseLanguage);
+      } else if (options.textToTranslate && options.targetLanguage) {
+         addMessage('user', `Translate "${options.textToTranslate}" to ${options.targetLanguage}`);
+         const result = await executePhoneAction({
+          voiceCommand: `Translate "${options.textToTranslate}" to ${options.targetLanguage}`,
+          intent: 'translate_text',
+          textToTranslate: options.textToTranslate,
+          targetLanguage: options.targetLanguage,
+        });
+        typeAndSpeak(result.executionResult, result.responseLanguage);
       } else if (interpreted.intent === 'create_study_video') {
           messageIdToUpdate = typeAndSpeak("ठीक है, मैं आपके लिए एक वीडियो बना रहा हूँ। इसमें कुछ समय लग सकता है...", 'hi-IN', { isLoadingVideo: true });
           const result = await executePhoneAction({ voiceCommand: interpreted.action, intent: interpreted.intent });
@@ -470,6 +496,15 @@ export default function IronAssistantPage() {
     if (command) {
       setTextInput('');
       await processCommand(command);
+    }
+  };
+
+  const handleTranslate = async () => {
+    if (translateText && translateLanguage) {
+      setIsTranslateOpen(false);
+      await processCommand('', { textToTranslate, targetLanguage: translateLanguage });
+      setTranslateText('');
+      setTranslateLanguage('');
     }
   };
 
@@ -700,6 +735,10 @@ export default function IronAssistantPage() {
             onChange={handleFileChange} 
             accept="image/*,video/*"
         />
+        <Button type="button" size="icon" variant="outline" className="bg-card/80" onClick={() => setIsTranslateOpen(true)}>
+            <Languages className="h-5 w-5" />
+            <span className="sr-only">Translate</span>
+        </Button>
         <Input 
             type="text" 
             placeholder={isListening ? "सुन रहा हूँ..." : "बोलने के लिए माइक पर क्लिक करें..."}
@@ -763,6 +802,56 @@ export default function IronAssistantPage() {
   }
 
   return (
+    <>
+    <Dialog open={isTranslateOpen} onOpenChange={setIsTranslateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Translate Text</DialogTitle>
+            <DialogDescription>
+              Enter the text you want to translate and select the target language.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="text-to-translate" className="text-right">
+                Text
+              </Label>
+              <Textarea
+                id="text-to-translate"
+                value={translateText}
+                onChange={(e) => setTranslateText(e.target.value)}
+                className="col-span-3"
+                placeholder="Enter text..."
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="target-language" className="text-right">
+                Language
+              </Label>
+              <Select onValueChange={setTranslateLanguage} defaultValue={translateLanguage}>
+                  <SelectTrigger className="col-span-3">
+                    <SelectValue placeholder="Select a language" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="English">English</SelectItem>
+                    <SelectItem value="Spanish">Spanish</SelectItem>
+                    <SelectItem value="French">French</SelectItem>
+                    <SelectItem value="German">German</SelectItem>
+                    <SelectItem value="Japanese">Japanese</SelectItem>
+                    <SelectItem value="Russian">Russian</SelectItem>
+                    <SelectItem value="Hindi">Hindi</SelectItem>
+                  </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+                <Button type="button" variant="secondary">Cancel</Button>
+            </DialogClose>
+            <Button type="button" onClick={handleTranslate} disabled={!translateText || !translateLanguage}>Translate</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     <div className="flex flex-col items-center w-full min-h-screen bg-background text-foreground p-4">
       <div className="fixed top-0 left-0 right-0 z-10 p-4 bg-background/80 backdrop-blur-sm">
         <div className="text-center max-w-2xl mx-auto">
@@ -842,5 +931,6 @@ export default function IronAssistantPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }
