@@ -55,6 +55,10 @@ Educational Intents:
 - "generate_questions": User wants practice questions or a test paper. Ex: "Generate 5 questions on the topic of genetics", "Create a test paper for a 10th-grade physics exam".
 
 Here are some examples:
+- User command: "open chat gpt" -> intent: "open_website", action: "open chat gpt", url: "https://chat.openai.com"
+- User command: "open build ai" -> intent: "open_website", action: "open build ai", url: "https://www.buildai.so"
+- User command: "open meta ai" -> intent: "open_website", action: "open meta ai", url: "https://meta.ai"
+- User command: "calculator" -> intent: "search", action: "calculator"
 - User command: "translate hello to Spanish" -> intent: "translate_text", action: "translate hello to Spanish", textToTranslate: "hello", targetLanguage: "Spanish"
 - User command: "how do you say 'how are you' in Japanese" -> intent: "translate_text", action: "how do you say 'how are you' in Japanese", textToTranslate: "how are you", targetLanguage: "Japanese"
 - User command: "what is in this picture?" -> intent: "analyze_media", action: "what is in this picture?"
